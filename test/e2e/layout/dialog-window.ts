@@ -88,6 +88,17 @@ test('English labels support keyboard maximize and unmount releases all controls
  await page.evaluate(()=>window.unmount());await expect(dialog).toHaveCount(0);assert.equal(await page.locator('[data-block-editor-resize], [data-block-editor-maximize]').count(),0);
  await page.setViewportSize({width:600,height:500});await page.mouse.move(50,50);assert.equal(await page.evaluate(()=>window.fixture.unmounts),1);await page.close();
 });
+test('the maximize button is a round icon beside the GUI close button, with no visible text',async()=>{
+ const page=await open(),maximize=page.getByRole('button',{name:'全画面化',exact:true}),close=page.getByRole('button',{name:'Close',exact:true});
+ assert.equal(await maximize.textContent(),'');assert.equal(await maximize.locator('svg[data-icon="maximize"][aria-hidden="true"]').count(),1);
+ await expect(maximize).toHaveCSS('border-radius','50%');
+ const m=await maximize.boundingBox(),c=await close.boundingBox();
+ const rem=await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize));near(m.width,1.75*rem);near(m.height,1.75*rem);near(m.y+m.height/2,c.y+c.height/2);assert.ok(m.x+m.width+8<=c.x,'a gap separates the two buttons');
+ await maximize.click();
+ const restore=page.getByRole('button',{name:'元のサイズに戻す',exact:true});
+ assert.equal(await restore.textContent(),'');assert.equal(await restore.locator('svg[data-icon="restore"]').count(),1);
+ await page.close();
+});
 test('an unset document language uses the host URL language for window controls',async()=>{
  const page=await open('?lang=ja&blank=1');
  await page.getByRole('button',{name:'全画面化',exact:true}).click();

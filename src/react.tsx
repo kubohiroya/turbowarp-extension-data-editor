@@ -394,8 +394,8 @@ export class BlockEditorDialog extends React.Component<
         </div>
         <div className={styles.buttons}>
           {reason ? <span data-block-editor-save-reason="">{reason}</span> : null}
-          <button disabled={saving} type="button" onClick={this.handleClose}>{messages.cancel}</button>
-          <button data-block-editor-save="" data-block-editor-save-mode={this.state.saveMode}
+          <button data-dialog-action="cancel" disabled={saving} type="button" onClick={this.handleClose}>{messages.cancel}</button>
+          <button data-block-editor-save="" data-block-editor-save-mode={this.state.saveMode} data-dialog-action="confirm"
             disabled={!this.state.canSave || this.state.mountFailed} type="button" onClick={this.handleSave}>
             {saving ? messages.saving : hierarchy ? messages.saveAll :
               this.state.saveMode === 'update' ? messages.update || messages.save : messages.save}

@@ -421,20 +421,37 @@
     box-sizing: border-box;
 }
 :global([data-block-editor-window]) .editor-body { flex: 1 1 auto; }
-:global([data-block-editor-maximize]) {
+/* Scoped to the title bar so a host's generic header-button rule does not resize it. */
+:global([data-block-editor-titlebar]) :global([data-block-editor-maximize]) {
+    /* The same round button as the GUI modal's large close button, placed just before it. */
     display: inline-grid;
     flex: 0 0 auto;
     place-items: center;
-    width: 34px;
-    height: 34px;
-    margin-inline-end: 8px;
+    width: 1.75rem;
+    height: 1.75rem;
+    min-width: 0;
+    min-height: 0;
+    margin-inline-end: .75rem;
     padding: 0;
-    border: 1px solid currentColor;
-    border-radius: 5px;
-    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ui-black-transparent, hsla(0, 0%, 0%, .15));
+    box-shadow: 0 0 0 2px var(--ui-black-transparent, hsla(0, 0%, 0%, .15));
     color: inherit;
-    font: 24px/1 system-ui, sans-serif;
     cursor: pointer;
+    transition: transform .15s ease-out, box-shadow .15s ease-out;
+}
+:global([data-block-editor-maximize]):hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 4px var(--ui-black-transparent, hsla(0, 0%, 0%, .15));
+}
+:global([data-block-editor-maximize]) svg {
+    width: .75rem;
+    height: .75rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
 }
 :global([data-block-editor-maximize]):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 :global([data-block-editor-maximized]) { border-radius: 0; max-height: 100dvh; }
