@@ -5,6 +5,21 @@ interface WindowLabels {
   readonly restore?: string | undefined;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const ICON_PATHS = {maximize: 'M3.5 3.5h9v9h-9z', restore: 'M5.5 5.5h7v7h-7zM3.5 10.5v-7h7'} as const;
+/** A stroke icon in the header text colour, so the button matches the GUI's round × without text. */
+function windowIcon(doc: Document, name: keyof typeof ICON_PATHS): SVGSVGElement {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('data-icon', name);
+  const path = doc.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', ICON_PATHS[name]);
+  svg.append(path);
+  return svg;
+}
+
 /** Add window controls to the injected host frame without depending on GUI internals. */
 export function attachEditorDialogWindow(body: HTMLElement, labels: WindowLabels): (() => void) | undefined {
   const dialog = body.closest<HTMLElement>('[role="dialog"]');
@@ -94,7 +109,7 @@ export function attachEditorDialogWindow(body: HTMLElement, labels: WindowLabels
     maximize.setAttribute('aria-label', label);
     maximize.setAttribute('aria-pressed', String(Boolean(restoreBounds)));
     maximize.title = label;
-    maximize.textContent = restoreBounds ? '❐' : '⛶';
+    maximize.replaceChildren(windowIcon(doc, restoreBounds ? 'restore' : 'maximize'));
     dialog!.toggleAttribute('data-block-editor-maximized', Boolean(restoreBounds));
   }
   function toggle(): void {

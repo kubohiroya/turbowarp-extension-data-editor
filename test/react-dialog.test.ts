@@ -86,6 +86,11 @@ test('the save button reads Update once the block differs from its defaults, wit
       session, ModalComponent: Modal, messages: labels, styles: {}, onClose: () => {}}), container); });
     assert.equal(container.querySelector('[data-block-editor-save]').textContent, label);
     assert.equal(container.querySelector('[data-block-editor-save-reason]')?.textContent ?? null, reason);
+    // The foot reads [reason] Cancel / Save: Cancel on the left of the primary action, both tagged.
+    const foot = container.querySelector('[data-block-editor-save]').parentElement;
+    assert.deepEqual([...foot.children].map(node => node.getAttribute('data-dialog-action') ??
+      (node.hasAttribute('data-block-editor-save-reason') ? 'reason' : node.tagName)),
+    reason ? ['reason', 'cancel', 'confirm'] : ['cancel', 'confirm']);
     await act(async () => { ReactDOM.unmountComponentAtNode(container); });
   }
 });
