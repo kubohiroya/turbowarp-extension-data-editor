@@ -115,8 +115,10 @@ const createBlockEditorBridge = ({ScratchBlocks: nativeBlocks, workspace: native
                 if ('getNodes' in session) {
                     for (const node of session.getNodes()) {
                         const source = workspace.getBlockById(node.reference.blockId);
+                        // A fixed node is opaque here: name it from its own labels, never its input fields.
                         const appearance = readBlockEditorAppearance(source, ScratchBlocks,
-                            service.registry.resolve(node.opcode)?.editableArguments);
+                            fixedDeclaration(service.registry, node) ? undefined :
+                                service.registry.resolve(node.opcode)?.editableArguments);
                         appearances[node.reference.blockId] = appearance;
                         labels[node.reference.blockId] = appearance.name || node.opcode;
                     }

@@ -80,8 +80,11 @@ const createBlockEditorHost = ({ScratchBlocks: nativeBlocks, workspace: nativeWo
             workspace.options.readOnly || (workspace.isDragging && workspace.isDragging())) return null;
         const block = workspace.getBlockById(reference.blockId);
         if (!block || block.isInFlyout || block.isShadow()) return null;
-        const descriptor = registry.resolve(block.type);
-        if (typeof registry.resolveFixed === 'function' && registry.resolveFixed(block.type)) return null;
+        // A fixed registration owns its fields. The legacy path never reads it; a hierarchy carries it as
+        // an opaque node identified by VM data alone, with no field callbacks and no writable arguments.
+        const fixed = typeof registry.resolveFixed === 'function' && !!registry.resolveFixed(block.type);
+        if (fixed && !structural) return null;
+        const descriptor = fixed ? undefined : registry.resolve(block.type);
         const vmBlock = target.blocks.getBlock(block.id);
         if ((!structural && !descriptor) || (!block.isEditable() && (!structural || descriptor)) ||
             !vmBlock || vmBlock.opcode !== block.type) return null;
@@ -103,7 +106,7 @@ const createBlockEditorHost = ({ScratchBlocks: nativeBlocks, workspace: nativeWo
                 if (!connected.isShadow()) continue;
                 const vmShadow = target.blocks.getBlock(connected.id);
                 if (!vmShadow) return null;
-                for (const row of connected.inputList) {
+                if (!fixed) for (const row of connected.inputList) {
                     for (const field of row.fieldRow) {
                         if (!field.name) continue;
                         const stored = vmShadow.fields[field.name];

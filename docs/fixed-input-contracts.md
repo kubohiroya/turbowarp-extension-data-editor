@@ -53,7 +53,7 @@ commit直前にproject/target、親・shadow・field・VM、読取依存、登�
 
 固定入力のChangeは同期配送中に`recordUndo: false`でVMとlistenerへ渡し、全検査成功後に同じeventを`recordUndo: true`としてundo履歴へ追加する。redoのclearも成功時まで保留する。これにより失敗・project切替時に旧履歴を復元するための書戻しを避け、外部操作が持つ現在の履歴を保持する。旧SOURCEのevent配送は変更しない。保存対象と同じfieldへの外部Changeが再入した場合は外部値を残し、最初の外部eventのundo起点をこの保存開始前のrawに対応させる。未commit値をundoで復活させない。外部の色変更ではそのrawと表示状態も保持する。
 
-正本branch policyのないgroupとfixed descendantsの集合保存は拒否する。Descendants ONでもfixed rootはsingle sessionで開き、旧SOURCE aggregateへfixed childが混在する場合はfail closedを維持する。ownerの正本Schema・境界検査・依存固定は拡張側の責務であり、共通側の試験を製品の実測の代用にしない。
+正本branch policyのないgroupとfixed descendantsの集合保存は拒否する。Descendants ONでもfixed rootはsingle sessionで開く。旧SOURCE aggregateにfixed childが混在する場合は、そのchildを読取専用の不透明なノードとして含める。hostはfixed childのfield callback（`getValue`・`getText`・validator）を実行せず、VMのfield・input・shadowの値だけで同一性を照合する。fixed childには本文も書込み対象の引数もなく、そのchildへのpatchは全件拒否する。外部からfixed childが変わった場合は全体を無効化する。ownerの正本Schema・境界検査・依存固定は拡張側の責務であり、共通側の試験を製品の実測の代用にしない。
 
 
 ## S3-3の有限policyとUI
