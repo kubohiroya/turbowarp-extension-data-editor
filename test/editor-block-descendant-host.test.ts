@@ -310,3 +310,64 @@ test('a real sb3 ZIP round-trip retains all committed values and connections wit
     assert.equal(target.blocks.getBlock(root.inputs.CHECK.block).opcode, 'operator_equals');
     assert.equal(grand.parent, middle.id);
 });
+
+ScratchBlocks.Blocks.story_fixed = {
+    init() {
+        this.jsonInit({message0: 'fixed %1', args0: [{type: 'input_value', name: 'TEXT'}],
+            previousStatement: null, nextStatement: null, colour: '#4c97ff'});
+    }
+};
+
+// A fixed-input registration inside the body, as Kamishibai's runtime commands inside its for-each block.
+const fixedChildXml = '<xml><block type="story_group" id="scene">' + argumentsXml('scene') +
+    '<statement name="BODY">' + itemXml('first', '<block type="story_fixed" id="fixed"><value name="TEXT">' +
+    '<shadow type="text" id="fixed-text"><field name="TEXT">owned</field></shadow></value><next>' +
+    itemXml('last') + '</next></block>') + '</statement></block></xml>';
+
+function fixedChildFixture(t) {
+    const f = hierarchyFixture(t, {}, fixedChildXml);
+    const declaration = Object.freeze({opcode: 'story_fixed'});
+    Object.defineProperty(f.registry, 'resolveFixed', {configurable: true,
+        value: opcode => opcode === 'story_fixed' ? declaration : undefined});
+    const field = f.field('fixed-text');
+    let calls = 0;
+    for (const method of ['getValue', 'getText']) {
+        const original = field[method];
+        Object.defineProperty(field, method, {configurable: true, value() {
+            calls++;
+            return original.call(this);
+        }});
+    }
+    return {...f, fieldCalls: () => calls};
+}
+
+test('a fixed-input child opens as an opaque node without reading or writing its fields', async t => {
+    const f = fixedChildFixture(t);
+    const session = f.openTree();
+    assert.ok(session);
+    assert.deepEqual(session.getNodes().map(node => node.reference.blockId), ['scene', 'first', 'fixed', 'last']);
+    assert.equal(session.getEditor('fixed'), undefined);
+    assert.equal(f.host.readBlock({targetId: f.reference.targetId, blockId: 'fixed'}), null);
+    const expected = f.host.descendants.readSubtree(f.reference);
+    assert.throws(() => f.host.descendants.commitSubtree({expected,
+        changes: [{blockId: 'fixed', argument: 'TEXT', value: 'forged'}], signal: new AbortController().signal}), TypeError);
+    edit(session, 'first', '{"first":1}');
+    edit(session, 'last', '{"last":2}');
+    assert.equal((await session.save()).status, 'saved');
+    assert.equal(f.value('first'), '{"first":1}');
+    assert.equal(f.value('last'), '{"last":2}');
+    assert.equal(f.vmValue('fixed-text'), 'owned');
+    assert.equal(f.fieldCalls(), 0);
+    assert.equal(f.dirty(), 1);
+});
+
+test('an external edit of a fixed-input child invalidates the open hierarchy', t => {
+    const f = fixedChildFixture(t);
+    const session = f.openTree();
+    edit(session, 'first', '{"draft":1}');
+    ScratchBlocks.FieldTextInput.prototype.setValue.call(f.field('fixed-text'), 'external');
+    ScratchBlocks.Events.fireNow_();
+    assert.equal(session.getState().status, 'invalidated');
+    assert.equal(f.value('first'), '{}');
+    assert.equal(f.vmValue('fixed-text'), 'external');
+});
