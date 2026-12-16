@@ -76,7 +76,7 @@
     "test:runtime": "pnpm build && node --test test/runtime/*.browser.ts"
   },
   "devDependencies": {
-    "@kubohiroya/turbowarp-plus-editor-test-runtime": "0.3.2",
+    "@kubohiroya/turbowarp-plus-editor-test-runtime": "0.3.6",
     "@playwright/test": "^1.65.1",
     "@turbowarp/jszip": "^3.12.0",
     "@turbowarp/scratch-storage": "2.2.0",
