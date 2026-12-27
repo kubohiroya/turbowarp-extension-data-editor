@@ -9,11 +9,14 @@
 
 import React from 'react';
 import {createBlockEditorService} from './rjsf.js';
+import {setDisplayLanguage} from './language.js';
 import {BlockEditorDialog} from './react.js';
 import {attachTurboWarpBlockEditors} from './turbowarp.js';
 
 /** The part of react-intl's `intl` these strings use. */
 export interface PlusIntl {
+    /** The language the forms' own strings follow; without it they follow the page. */
+    readonly locale?: string;
     formatMessage(descriptor: {id: string; defaultMessage: string; description?: string}, values?: Record<string, string>): string;
 }
 type FixedInputMessages = Record<'reset' | 'readOnly' | 'unverified' | 'currentValue' | 'colorPicker' | 'invalidValue' | 'inactiveDraft', string>;
@@ -200,10 +203,14 @@ export const createPlusBlockEditor = ({
     /** Put the editors on a workspace, covering nested blocks and fixed inputs. */
     attach: (context: Record<string, unknown>) => attach({enabled: true, descendants: true, ...context}),
     /** Render the dialog inside the GUI's own modal frame, which arrives as `ModalComponent`. */
-    render: ({intl, ...props}: {intl?: PlusIntl; className?: string; messages?: unknown; [key: string]: unknown}) => React.createElement(dialog, {
-        styles,
-        ...props,
-        className: `${plusBlockEditorClassNames.theme} ${plusBlockEditorClassNames.commonLayout} ${props.className || ''}`,
-        messages: intl ? dialogMessages(intl) : props.messages
-    })
+    render: ({intl, ...props}: {intl?: PlusIntl; className?: string; messages?: unknown; [key: string]: unknown}) => {
+        // The forms render in their own React roots, out of reach of the GUI's Intl context.
+        setDisplayLanguage(intl?.locale);
+        return React.createElement(dialog, {
+            styles,
+            ...props,
+            className: `${plusBlockEditorClassNames.theme} ${plusBlockEditorClassNames.commonLayout} ${props.className || ''}`,
+            messages: intl ? dialogMessages(intl) : props.messages
+        });
+    }
 });

@@ -6,11 +6,12 @@ import {JSDOM} from 'jsdom';
 import {parse} from 'yaml';
 import {resolveEditorLayout} from '../dist/layout.js';
 
-const dom = new JSDOM('<!doctype html><html><body></body></html>', {url: 'http://localhost/'});
+const dom = new JSDOM('<!doctype html><html lang="ja"><body></body></html>', {url: 'http://localhost/'});
 for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'MutationObserver']) Object.defineProperty(globalThis, name, {value: dom.window[name], configurable: true});
 Object.defineProperty(globalThis, 'MessageChannel', {value: undefined, configurable: true});
 after(() => dom.window.close());
 const {createBlockEditorService} = await import('../dist/rjsf.js');
+const {createPlusBlockEditor} = await import('../dist/plus.js');
 const {act, Simulate} = createRequire(import.meta.url)('react-dom/test-utils');
 const metadata = items => ({'ui:options': {extensionDataLayout: {version: 1, items}}});
 const layout = metadata([{tabs: [
@@ -265,4 +266,26 @@ for (const route of ['rjsf', 'bundle', 'source']) test(`${route}: absent and bla
   }
   assert.equal((await f.save()).changed, false);
   assert.equal(f.block.arguments.SOURCE.value, raw);
+});
+
+for (const route of ['rjsf', 'bundle', 'source']) test(`${route}: the forms' own strings follow the host language, then the page language`, async t => {
+  const schema = {type: 'object', properties: {name: {type: 'string', description: 'Long field help. '.repeat(12)}, list: {type: 'array', items: {type: 'string'}}}};
+  const raw = '{"name":"a","list":[]}';
+  const japanese = /[\u3040-\u30ff\u4e00-\u9fff]/u;
+  const page = dom.window.document.documentElement;
+  const {render} = createPlusBlockEditor();
+  t.after(() => {page.lang = 'ja';render({});});
+  const shown = async () => (await fixture(t, route, {schema, raw, uiSchema: {}})).container;
+  const intl = locale => ({locale, formatMessage: ({defaultMessage}) => defaultMessage});
+  render({intl: intl('en')});
+  const english = await shown();
+  assert.doesNotMatch(english.innerHTML.replace(/<style>[^]*?<\/style>/gu, ''), japanese);
+  assert.equal(english.querySelector('summary').textContent.length > 0, true);
+  assert.match(english.textContent, /Show description/);
+  assert.match(english.textContent, /No items/);
+  page.lang = 'en';
+  render({intl: intl('ja')});
+  assert.match((await shown()).textContent, /説明を表示/);
+  render({});
+  assert.match((await shown()).textContent, /Show description/);
 });

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import {text} from './language.js';
 import {formStyles} from './form-presentation.js';
 import type {EditorLayoutItem} from './layout.js';
 import {resolveEditorLayout} from './layout.js';
@@ -74,7 +75,7 @@ function Tabs({tabs, fields}: {tabs: Extract<EditorLayoutItem, {tabs: unknown}>[
   }, [reveal, errors]);
   const current = Math.min(selected, tabs.length - 1);
   return <div className="block-editor-layout-tabs" data-layout-errors={errors}>
-    <div role="tablist" aria-label="フォームの項目">
+    <div role="tablist" aria-label={text('フォームの項目', 'Form sections')}>
       {tabs.map((tab, index) => <button key={index} ref={element => {buttons.current[index] = element;}} type="button"
         role="tab" id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-selected={current === index}
         disabled={disabled} tabIndex={current === index ? 0 : -1} onClick={() => select(index)} onKeyDown={event => {
@@ -88,7 +89,7 @@ function Tabs({tabs, fields}: {tabs: Extract<EditorLayoutItem, {tabs: unknown}>[
             default: return;
           }
           event.preventDefault();event.stopPropagation();select(target);buttons.current[target]?.focus();
-        }}>{tab.label}{counts[index] ? <span className="editor-form-error-badge" aria-label={`エラー ${counts[index]} 件`}>{counts[index]}</span> : null}</button>)}
+        }}>{tab.label}{counts[index] ? <span className="editor-form-error-badge" aria-label={text(`エラー ${counts[index]} 件`, `Errors: ${counts[index]}`)}>{counts[index]}</span> : null}</button>)}
     </div>
     {tabs.map((tab, index) => <div key={index} role="tabpanel" id={`${id}-panel-${index}`} aria-labelledby={`${id}-tab-${index}`}
       hidden={current !== index}><Items items={tab.items} fields={fields} /></div>)}
@@ -100,7 +101,7 @@ export function ObjectLayout({ui, fields, knownFields, fallback}: {ui: unknown; 
   const {enabled} = React.useContext(Environment);
   const resolution = enabled ? resolveEditorLayout(ui, knownFields) : {kind: 'absent'} as const;
   if (resolution.kind === 'absent') return <>{fallback}</>;
-  if (resolution.kind === 'invalid') return <><p role="status" data-layout-diagnostic="">レイアウトを適用できません: {resolution.diagnostic}</p>{fallback}</>;
+  if (resolution.kind === 'invalid') return <><p role="status" data-layout-diagnostic="">{text('レイアウトを適用できません', 'The layout cannot be applied')}: {resolution.diagnostic}</p>{fallback}</>;
   const map = new Map(fields.map(field => [field.name, field]));
   return <><Items items={resolution.items} fields={map} />{fields.filter(field => !resolution.fields.has(field.name)).map(field =>
     <div key={field.name} data-layout-field={field.name} data-layout-error={!!field.errors}>{field.content}</div>)}</>;

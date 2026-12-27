@@ -90,17 +90,17 @@ test('nested forms mark invalid fields, clear them when corrected and keep each 
     const shortcutKey = form(page).locator('input[id$="_shortcuts_ArrowRight-key"]');
     const shortcut = form(page).locator('[data-block-editor-item]').filter({has: page.locator('input[id$="_shortcuts_ArrowRight-key"]')});
     await shortcutKey.scrollIntoViewIfNeeded();
-    await expect(shortcut.locator('label')).toHaveText(['キー', '値']);
+    await expect(shortcut.locator('label')).toHaveText(['Key', 'Value']);
     await expect(shortcut.locator('input')).toHaveCount(2);
     await expect(shortcutKey).toHaveValue('ArrowRight');
-    await expect(shortcut.getByLabel('値', {exact: true})).toHaveValue('rehearsal.skipAction');
+    await expect(shortcut.getByLabel('Value', {exact: true})).toHaveValue('rehearsal.skipAction');
     await expect(shortcut).toHaveCSS('border-top-style', 'solid');
     assert.equal(await shortcut.locator('[data-block-editor-pair-row]').evaluateAll(rows => rows.every(row => {
         const label = row.querySelector('label')!.getBoundingClientRect();
         const input = row.querySelector('input')!.getBoundingClientRect();
         return Math.abs((label.top + label.bottom) - (input.top + input.bottom)) < 2;
     })), true, 'each key-value label sits on its input\'s row');
-    await shortcut.getByRole('button', {name: '項目のメニュー', exact: true}).click();
+    await shortcut.getByRole('button', {name: 'Item menu', exact: true}).click();
     await expect(shortcut.getByRole('menuitem')).toBeVisible();
     await shortcut.getByRole('menuitem').press('Escape');
     await expect(shortcut.getByRole('menu')).toHaveCount(0);
@@ -152,14 +152,14 @@ test('nested forms mark invalid fields, clear them when corrected and keep each 
     await optional.fill('Restored property');
     await expect(save(page)).toBeEnabled();
     const array = form(page).locator('.field-array').first();
-    await array.getByRole('button', {name: '項目のメニュー', exact: true}).last().click();
+    await array.getByRole('button', {name: 'Item menu', exact: true}).last().click();
     await expect(array.locator('.array-item')).toHaveCount(2);
-    await array.getByRole('menuitem', {name: '🗑️この項目を削除', exact: true}).click();
+    await array.getByRole('menuitem', {name: '🗑️Delete this item', exact: true}).click();
     await expect(array).toHaveAttribute('aria-invalid', 'true');
     await expect(array.locator('.error-detail')).toContainText('2');
     await expectValid(field(form(page), 'items_0_label'));
     await expect(save(page)).toBeDisabled();
-    await array.getByRole('button', {name: '➕項目を追加', exact: true}).click();
+    await array.getByRole('button', {name: '➕Add item', exact: true}).click();
     await field(form(page), 'items_1_label').fill('Restored valid item');
     await expect(save(page)).toBeEnabled();
     assert.deepEqual(await readBlocks(page), before);

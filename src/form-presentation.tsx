@@ -1,15 +1,16 @@
 import * as React from 'react';
+import {text} from './language.js';
 
 /** Explicit schema/ui titles remain untouched; fallback property keys become readable labels. */
 export function propertyLabel(key: string): string {
   if (/^[a-z]{1,3}$/.test(key)) return key;
-  const text = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/\b(id|uri|url|json)\b/gi, word => word.toUpperCase());
-  return text ? text[0]!.toUpperCase() + text.slice(1) : '設定';
+  const label = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/\b(id|uri|url|json)\b/gi, word => word.toUpperCase());
+  return label ? label[0]!.toUpperCase() + label.slice(1) : text('設定', 'Settings');
 }
 
 export function FormHelp({description, id}: {description: unknown; id?: string}): React.ReactElement | null {
   if (typeof description !== 'string' || !description.trim()) return null;
-  return description.length > 130 ? <details className="editor-form-help" id={id}><summary>説明を表示</summary><p>{description}</p></details>
+  return description.length > 130 ? <details className="editor-form-help" id={id}><summary>{text('説明を表示', 'Show description')}</summary><p>{description}</p></details>
     : <p className="editor-form-hint" id={id}>{description}</p>;
 }
 

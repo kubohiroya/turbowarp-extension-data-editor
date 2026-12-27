@@ -1,3 +1,4 @@
+import {showsJapanese} from './language.js';
 interface Bounds {x: number; y: number; width: number; height: number}
 interface WindowLabels {
   readonly headerClassName?: string | undefined;
@@ -31,8 +32,7 @@ export function attachEditorDialogWindow(body: HTMLElement, labels: WindowLabels
   if (!win) return;
   const frame = header.parentElement;
   const initialStyle = dialog.style.cssText;
-  const language = doc.documentElement.lang || new URLSearchParams(win.location.search).get('lang') || win.navigator.language;
-  const japanese = language.startsWith('ja');
+  const japanese = showsJapanese(doc);
   const maximizeLabel = labels.maximize || (japanese ? '全画面化' : 'Maximize');
   const restoreLabel = labels.restore || (japanese ? '元のサイズに戻す' : 'Restore window');
   let restoreBounds: Bounds | null = null;

@@ -5,7 +5,7 @@ import {JSDOM} from 'jsdom';
 import {DESCENDANT_EDITING_CAPABILITY, EditorRegistry} from '../dist/index.js';
 import {decodeSource} from '../dist/codec.js';
 
-const dom = new JSDOM('<!doctype html><html><body></body></html>', {url: 'http://localhost/'});
+const dom = new JSDOM('<!doctype html><html lang="ja"><body></body></html>', {url: 'http://localhost/'});
 for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node']) {
   Object.defineProperty(globalThis, name, {value: dom.window[name], configurable: true});
 }
