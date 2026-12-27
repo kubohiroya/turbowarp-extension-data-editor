@@ -1,4 +1,5 @@
 import * as React from 'react';
+import {text} from './language.js';
 import * as ReactDOM from 'react-dom';
 import {LayoutHost, ObjectLayout, useCommonLayout} from './layout-view.js';
 import {createSourceCandidate, patchDecodedSource, readSourceDocument} from './source-editor.js';
@@ -154,7 +155,7 @@ function Tree({value, path, schema, ui, variant, invalidNumbers, required, chang
     const tuple = Array.isArray(hints.prefixItems) || Array.isArray(hints.items);
     const canRemove = !commonLayout || value.length > (typeof hints.minItems === 'number' ? hints.minItems : 0);
     const canAdd = !commonLayout || (itemHint(value.length) !== false && (typeof hints.maxItems !== 'number' || value.length < hints.maxItems));
-    field = <div>{commonLayout && value.length === 0 && <p className="editor-form-hint">項目なし</p>}{value.map((child, index) => <div key={index} className={commonLayout ? 'editor-form-array-item' : undefined}>
+    field = <div>{commonLayout && value.length === 0 && <p className="editor-form-hint">{text('項目なし', 'No items')}</p>}{value.map((child, index) => <div key={index} className={commonLayout ? 'editor-form-array-item' : undefined}>
       <Tree invalidNumbers={invalidNumbers} value={child} path={pointer(path, String(index))} variant={variant}
         schema={itemHint(index)} ui={uiHints.items} change={(next, edit) => {const copy = [...value];copy[index] = next;change(copy, edit);}} />
       {canRemove && <button type="button" aria-label={`Remove ${pointer(path, String(index))}`} onClick={() => change(value.filter((_, i) => i !== index), {path, removeIndex: index})}>Remove</button>}
@@ -185,12 +186,12 @@ function Tree({value, path, schema, ui, variant, invalidNumbers, required, chang
     const dynamic = hints.additionalProperties !== false || record(hints.patternProperties);
     field = <div><ObjectLayout ui={uiHints} knownFields={[...new Set([...Object.keys(properties), ...Object.keys(value)])]} fields={fields} fallback={fields.map(item => item.content)} />
       {commonLayout ? <>
-        {(missing.length > 0 || optional.some(name => Object.hasOwn(value, name))) && <details className="editor-form-tools"><summary>項目を管理</summary>
-          {missing.map(name => <button type="button" key={name} onClick={() => add(name)}>{propertyLabel(name)}を追加</button>)}
-          {optional.filter(name => Object.hasOwn(value, name)).map(name => <label key={name}>{propertyLabel(name)}<button type="button" aria-label={`Remove ${pointer(path, name)}`} onClick={() => remove(name)}>値を解除</button></label>)}
+        {(missing.length > 0 || optional.some(name => Object.hasOwn(value, name))) && <details className="editor-form-tools"><summary>{text('項目を管理', 'Manage items')}</summary>
+          {missing.map(name => <button type="button" key={name} onClick={() => add(name)}>{text(`${propertyLabel(name)}を追加`, `Add ${propertyLabel(name)}`)}</button>)}
+          {optional.filter(name => Object.hasOwn(value, name)).map(name => <label key={name}>{propertyLabel(name)}<button type="button" aria-label={`Remove ${pointer(path, name)}`} onClick={() => remove(name)}>{text('値を解除', 'Clear value')}</button></label>)}
         </details>}
-        {dynamic && <details className="editor-form-tools"><summary>追加のプロパティ</summary>
-          <label htmlFor={`${id}-key`}>項目名</label><input id={`${id}-key`} aria-label={`New property ${path || '/'}`} value={newKey} onChange={e => setNewKey(e.target.value)} />
+        {dynamic && <details className="editor-form-tools"><summary>{text('追加のプロパティ', 'Additional properties')}</summary>
+          <label htmlFor={`${id}-key`}>{text('項目名', 'Property name')}</label><input id={`${id}-key`} aria-label={`New property ${path || '/'}`} value={newKey} onChange={e => setNewKey(e.target.value)} />
           <button type="button" disabled={!newKey || Object.hasOwn(value, newKey) || propertyHint(hints, newKey) === false} onClick={() => add(newKey)}>Add property</button>
         </details>}
       </> : <>
@@ -208,7 +209,7 @@ function Tree({value, path, schema, ui, variant, invalidNumbers, required, chang
   if (commonLayout && !Array.isArray(value) && !record(value)) return <div {...containerProps} className="editor-form-field">
     {typeof value === 'boolean' && !choices ? <label className="editor-form-toggle" htmlFor={id}>{field}<span>{label}</span></label> : <><label htmlFor={id}>{label}{required && <span className="required"> *</span>}</label>{field}</>}
     {typeControl}<FormHelp description={hints.description} id={`${id}-help`} />
-    {invalidNumbers[path] !== undefined && <p className="editor-form-invalid" role="alert">有効な数値を入力してください。</p>}
+    {invalidNumbers[path] !== undefined && <p className="editor-form-invalid" role="alert">{text('有効な数値を入力してください。', 'Enter a valid number.')}</p>}
   </div>;
   return <fieldset {...containerProps} className={commonLayout ? 'editor-form-section' : undefined} disabled={readonly}>
     <legend>{label}</legend>{commonLayout && <FormHelp description={hints.description} />}{typeControl}{field}
@@ -296,7 +297,7 @@ function SourceView<C>({context, bindings, commonLayout}: {context: EditorViewCo
     return <fieldset key={binding.argument} disabled={disabled} className={commonLayout ? 'editor-form-binding' : undefined}>
       {(!commonLayout || binding.label || bindings.length > 1) && <legend>{binding.label ?? binding.argument}</legend>}
       {commonLayout ? <div className="editor-form-toolbar"><div className="editor-form-modes">{sourceButton}{formButton}</div>
-        <details className="editor-form-tools"><summary>文書の操作</summary>{creationTools}{discard}</details>
+        <details className="editor-form-tools"><summary>{text('文書の操作', 'Document actions')}</summary>{creationTools}{discard}</details>
       </div> : <>{sourceButton}{creationTools}{formButton}{discard}</>}
 
       {entry.mode === 'form' && variant && Object.hasOwn(entry, 'data')

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import {text} from './language.js';
 import {ObjectLayout, useCommonLayout} from './layout-view.js';
 import {resolveEditorLayout} from './layout.js';
 import {FormHelp, propertyLabel} from './form-presentation.js';
@@ -23,7 +24,7 @@ export function layoutObjectTemplate(DefaultTemplate: React.ComponentType<Object
     const knownFields = [...new Set([...Object.keys(props.schema.properties ?? {}), ...props.properties.map(property => property.name)])];
     const resolution = enabled ? resolveEditorLayout(props.uiSchema, knownFields) : {kind: 'absent'} as const;
     if (resolution.kind === 'absent') return <DefaultTemplate {...view} />;
-    if (resolution.kind === 'invalid') return <><p role="status" data-layout-diagnostic="">レイアウトを適用できません: {resolution.diagnostic}</p><DefaultTemplate {...props} /></>;
+    if (resolution.kind === 'invalid') return <><p role="status" data-layout-diagnostic="">{text('レイアウトを適用できません', 'The layout cannot be applied')}: {resolution.diagnostic}</p><DefaultTemplate {...props} /></>;
     const content = <ObjectLayout key="__editor_layout__" ui={props.uiSchema} knownFields={knownFields} fallback={null} fields={props.properties.map(property => ({
       name: property.name, content: property.content, errors: errorCount(props.errorSchema?.[property.name])
     }))} />;
@@ -49,7 +50,7 @@ export function compactArrayTitleTemplate(DefaultTemplate: React.ComponentType<A
 export function compactArrayTemplate(DefaultTemplate: React.ComponentType<ArrayFieldTemplateProps>) {
   return function CompactArray(props: ArrayFieldTemplateProps): React.ReactElement {
     const enabled = useCommonLayout();
-    return <><DefaultTemplate {...props} />{enabled && props.items.length === 0 && <p className="editor-form-hint">項目なし</p>}</>;
+    return <><DefaultTemplate {...props} />{enabled && props.items.length === 0 && <p className="editor-form-hint">{text('項目なし', 'No items')}</p>}</>;
   };
 }
 
@@ -68,7 +69,7 @@ export function valueFieldTemplate(DefaultTemplate: React.ComponentType<FieldTem
     const enabled = useCommonLayout();
     if (!(flag in props.schema)) return <DefaultTemplate {...props} label={enabled && !props.schema.title && !props.uiSchema?.['ui:title'] ? propertyLabel(props.label) : props.label} />;
     return <PropertyKey.Provider value={props.label}>
-      <DefaultTemplate {...props} label="値" />
+      <DefaultTemplate {...props} label={text('値', 'Value')} />
     </PropertyKey.Provider>;
   };
 }
@@ -97,11 +98,11 @@ export function additionalItemTemplate(flag: string) {
     const key = propertyKey ?? label;
     return <div className={classNames} style={style} data-block-editor-item="">
       <div data-block-editor-item-heading="">
-        <span>・項目{number}</span>
+        <span>{text(`・項目${number}`, `・Item ${number}`)}</span>
         <ItemMenu disabled={disabled || readonly} onClick={onDropPropertyClick(key)} />
       </div>
       <div data-block-editor-pair-row="">
-        <label htmlFor={`${id}-key`}>キー</label>
+        <label htmlFor={`${id}-key`}>{text('キー', 'Key')}</label>
         <input id={`${id}-key`} type="text" defaultValue={key} disabled={disabled} readOnly={readonly}
           onBlur={event => onKeyChange(event.target.value)} />
       </div>
@@ -153,21 +154,21 @@ export function ItemMenu({disabled, onClick}: Pick<IconButtonProps, 'disabled' |
       else if (!disabled) setOpen(true);
     }
   }}>
-    <button aria-label="項目のメニュー" aria-haspopup="menu" aria-expanded={open && !disabled}
+    <button aria-label={text('項目のメニュー', 'Item menu')} aria-haspopup="menu" aria-expanded={open && !disabled}
       disabled={disabled} ref={trigger} type="button" onClick={() => setOpen(!open)}>…</button>
-    {open && !disabled ? <div role="menu" aria-label="項目の操作">
+    {open && !disabled ? <div role="menu" aria-label={text('項目の操作', 'Item actions')}>
       <button ref={item} role="menuitem" type="button" onClick={event => {
         setOpen(false);
         trigger.current?.focus();
         onClick?.(event);
-      }}>🗑️この項目を削除</button>
+      }}>{text('🗑️この項目を削除', '🗑️Delete this item')}</button>
     </div> : null}
   </div>;
 }
 
 export function AddItemButton({disabled, onClick, className}: IconButtonProps): React.ReactElement {
   return <button className={className} data-block-editor-add-item="" disabled={disabled}
-    type="button" onClick={onClick}>➕項目を追加</button>;
+    type="button" onClick={onClick}>{text('➕項目を追加', '➕Add item')}</button>;
 }
 
 export function ArrayItem(props: ArrayFieldTemplateItemType): React.ReactElement {
@@ -176,15 +177,15 @@ export function ArrayItem(props: ArrayFieldTemplateItemType): React.ReactElement
   const locked = disabled || readonly;
   return <div className={className} data-block-editor-item="">
     <div data-block-editor-item-heading="">
-      <span>・項目{index + 1}</span>
+      <span>{text(`・項目${index + 1}`, `・Item ${index + 1}`)}</span>
       <div data-block-editor-item-actions="">
         {hasMoveUp || hasMoveDown ? <>
-          <button aria-label="項目を上へ移動" disabled={locked || !hasMoveUp} type="button"
+          <button aria-label={text('項目を上へ移動', 'Move item up')} disabled={locked || !hasMoveUp} type="button"
             onClick={onReorderClick(index, index - 1)}>↑</button>
-          <button aria-label="項目を下へ移動" disabled={locked || !hasMoveDown} type="button"
+          <button aria-label={text('項目を下へ移動', 'Move item down')} disabled={locked || !hasMoveDown} type="button"
             onClick={onReorderClick(index, index + 1)}>↓</button>
         </> : null}
-        {hasCopy ? <button disabled={locked} type="button" onClick={onCopyIndexClick(index)}>項目を複製</button> : null}
+        {hasCopy ? <button disabled={locked} type="button" onClick={onCopyIndexClick(index)}>{text('項目を複製', 'Duplicate item')}</button> : null}
         {hasRemove ? <ItemMenu disabled={locked} onClick={onDropIndexClick(index)} /> : null}
       </div>
     </div>
