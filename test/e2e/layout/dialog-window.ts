@@ -75,7 +75,7 @@ test('narrow windows keep the header and footer reachable and Cancel discards dr
  assert.deepEqual(await dialog.boundingBox(),{x:0,y:0,width:320,height:500});
  await page.setViewportSize({width:390,height:720});await expect(dialog).toHaveCSS('width','390px');assert.deepEqual(await dialog.boundingBox(),{x:0,y:0,width:390,height:720});
  await page.getByRole('button',{name:'元のサイズに戻す',exact:true}).click();r=await dialog.boundingBox();
- for(const locator of [page.getByRole('button',{name:'Close',exact:true}),page.getByRole('button',{name:'全画面化',exact:true}),page.getByRole('button',{name:'Cancel',exact:true}),page.getByRole('button',{name:'Save',exact:true})]){
+ for(const locator of [page.getByRole('button',{name:'閉じる',exact:true}),page.getByRole('button',{name:'全画面化',exact:true}),page.getByRole('button',{name:'Cancel',exact:true}),page.getByRole('button',{name:'Save',exact:true})]){
   const b=await locator.boundingBox();assert.ok(b.x>=r.x&&b.y>=r.y&&b.x+b.width<=r.x+r.width&&b.y+b.height<=r.y+r.height);
  }
  await page.getByRole('button',{name:'Cancel',exact:true}).click();await expect(dialog).toHaveCount(0);assert.equal(await page.evaluate(()=>window.fixture.live.nodes[0].block.arguments.VALUE.value),'root original');assert.equal(await page.evaluate(()=>window.fixture.commits.length),0);
@@ -85,11 +85,12 @@ test('English labels support keyboard maximize and unmount releases all controls
  const page=await open('?lang=en'),dialog=page.getByRole('dialog');
  await page.getByRole('button',{name:'Maximize',exact:true}).focus();await page.keyboard.press('Enter');await expect(page.getByRole('button',{name:'Restore window',exact:true})).toBeVisible();
  await page.keyboard.press('Enter');await expect(page.getByRole('button',{name:'Maximize',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Close',exact:true})).toBeVisible();
  await page.evaluate(()=>window.unmount());await expect(dialog).toHaveCount(0);assert.equal(await page.locator('[data-block-editor-resize], [data-block-editor-maximize]').count(),0);
  await page.setViewportSize({width:600,height:500});await page.mouse.move(50,50);assert.equal(await page.evaluate(()=>window.fixture.unmounts),1);await page.close();
 });
 test('the maximize button is a round icon beside the GUI close button, with no visible text',async()=>{
- const page=await open(),maximize=page.getByRole('button',{name:'全画面化',exact:true}),close=page.getByRole('button',{name:'Close',exact:true});
+ const page=await open(),maximize=page.getByRole('button',{name:'全画面化',exact:true}),close=page.getByRole('button',{name:'閉じる',exact:true});
  assert.equal(await maximize.textContent(),'');assert.equal(await maximize.locator('svg[data-icon="maximize"][aria-hidden="true"]').count(),1);
  await expect(maximize).toHaveCSS('border-radius','50%');
  const m=await maximize.boundingBox(),c=await close.boundingBox();

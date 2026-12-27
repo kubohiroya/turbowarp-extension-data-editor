@@ -45,7 +45,11 @@ export function attachEditorDialogWindow(body: HTMLElement, labels: WindowLabels
   maximize.type = 'button';
   maximize.setAttribute('data-block-editor-maximize', '');
   const closeContainer = header.lastElementChild;
-  if (closeContainer?.querySelector('button, [role="button"]')) closeContainer.prepend(maximize);
+  const close = closeContainer?.querySelector('button, [role="button"]');
+  // The host's × button always announces itself in English; name it only when that name is there.
+  const renameClose = japanese && close?.getAttribute('aria-label') === 'Close';
+  if (renameClose) close!.setAttribute('aria-label', '閉じる');
+  if (close) closeContainer!.prepend(maximize);
   else header.insertBefore(maximize, closeContainer);
 
   const viewport = () => ({width: win.innerWidth, height: win.innerHeight});
@@ -140,6 +144,7 @@ export function attachEditorDialogWindow(body: HTMLElement, labels: WindowLabels
     win.removeEventListener('blur', stop);
     win.removeEventListener('resize', resize);
     dialog.removeEventListener('lostpointercapture', stop);
+    if (renameClose) close!.setAttribute('aria-label', 'Close');
     maximize.remove();
     handles.forEach(handle => handle.remove());
     dialog.style.cssText = initialStyle;
