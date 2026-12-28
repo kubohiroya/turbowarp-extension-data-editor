@@ -345,6 +345,38 @@
     outline-offset: 2px;
 }
 
+.body :global(.block-editor-fixed-json-modes) {
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0.5rem 0 0.75rem;
+    border: 1px solid var(--block-editor-border, rgba(0, 0, 0, 0.15));
+    border-radius: var(--block-editor-radius, 0.5rem);
+    overflow: hidden;
+}
+
+.body :global(.block-editor-fixed-json-modes) > button {
+    padding: 0.5rem 1rem;
+    border: 0;
+    background: var(--block-editor-button, white);
+    color: var(--block-editor-text, #333);
+    cursor: pointer;
+    font: inherit;
+}
+
+/* The selected mode swaps the theme's text and background colours, so it stands out in light and dark. */
+.body :global(.block-editor-fixed-json-modes) > button[aria-selected="true"] {
+    background: var(--block-editor-text, #333);
+    color: var(--block-editor-background, white);
+    font-weight: bold;
+}
+
+.body :global(.block-editor-fixed-json-modes) > button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+}
+
 .body :global(.block-editor-fixed-inputs) > fieldset {
     margin: 0 0 1rem;
     padding: 0.75rem;
