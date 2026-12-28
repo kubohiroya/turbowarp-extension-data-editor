@@ -13,6 +13,7 @@ import type {SchemaBundle, SchemaJsonObject} from './schema-types.js';
 const SCALAR_TYPES = ['string', 'number', 'integer', 'boolean', 'null'] as const;
 const ITEM_TYPES = [...SCALAR_TYPES, 'object'] as const;
 const PROPERTY_TYPES = [...ITEM_TYPES, 'array'] as const;
+export const BASIC_PROPERTY_TYPES: readonly string[] = PROPERTY_TYPES;
 const VALUE_LIMITS = ['minimum', 'maximum'] as const;
 const LENGTH_LIMITS = ['minLength', 'maxLength'] as const;
 const ARRAY_LIMITS = ['minItems', 'maxItems'] as const;
@@ -75,6 +76,13 @@ const JAPANESE_TITLES: Readonly<Record<string, string>> = {
   minimum: '最小値', maximum: '最大値', minLength: '最小の文字数', maxLength: '最大の文字数',
   minItems: '最小の項目数', maxItems: '最大の項目数'
 };
+
+/** What the basic form calls a keyword of a property. */
+export function basicKeywordTitle(keyword: string, japanese: boolean): string {
+  if (keyword === 'items') return japanese ? '各項目' : 'Each item';
+  if (japanese) return JAPANESE_TITLES[keyword] ?? keyword;
+  return ((propertySchema.properties as SchemaJsonObject)[keyword] as SchemaJsonObject | undefined)?.title as string | undefined ?? keyword;
+}
 
 /** The same schema with Japanese titles. Only titles differ, so it accepts exactly the same values. */
 export function withJapaneseTitles(schema: SchemaJsonObject): SchemaJsonObject {
