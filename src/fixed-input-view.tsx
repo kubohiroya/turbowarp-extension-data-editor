@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import {parseFixedNumberInput} from './fixed-input-schema.js';
 import type {FixedInputViewDescription} from './fixed-input-types.js';
+import {fitsSchemaTable, isSchemaTableDraft, SchemaTable} from './schema-table-view.js';
 import type {EditorViewContext, JsonObject, JsonValue, ValidationIssue} from './types.js';
 
 export interface FixedInputViewMessages {
@@ -23,6 +24,17 @@ export interface FixedInputViewMessages {
   readonly startBasic: string;
   readonly invalidJson: string;
   readonly noNames: string;
+  readonly modeTable: string;
+  readonly columnName: string;
+  readonly columnType: string;
+  readonly columnRequired: string;
+  readonly addRow: string;
+  readonly removeRow: string;
+  readonly emptyName: string;
+  readonly duplicateName: string;
+  readonly moreSettings: string;
+  readonly startTable: string;
+  readonly tableUnfit: string;
 }
 
 /** Renders the basic form of a `json` control. Supplied by the entry that bundles the form library. */
@@ -43,7 +55,18 @@ const defaultMessages: FixedInputViewMessages = Object.freeze({
   inactiveDraft: 'Hidden edits are retained in this dialog and will not be saved while hidden.',
   ready: 'Ready', needsAttention: 'Needs attention', modes: 'mode', modeName: 'Name', modeBasic: 'Basic', modeExpert: 'Expert',
   basicUnfit: 'This value uses features the basic form cannot show. It is shown read-only; edit it in Expert.',
-  startBasic: 'Start a basic schema', invalidJson: 'This is not valid JSON yet.', noNames: 'No names are defined.'
+  startBasic: 'Start a basic schema', invalidJson: 'This is not valid JSON yet.', noNames: 'No names are defined.',
+  modeTable: 'Table',
+  columnName: 'Name',
+  columnType: 'Type',
+  columnRequired: 'Required',
+  addRow: 'Add a row',
+  removeRow: 'Remove',
+  emptyName: 'Enter a name.',
+  duplicateName: 'This name is already used.',
+  moreSettings: 'Also set in Basic:',
+  startTable: 'Start a schema as a table',
+  tableUnfit: 'The table cannot show this value. Edit it in Basic or Expert.'
 });
 export function captureFixedInputMessages(input?: Partial<FixedInputViewMessages>): FixedInputViewMessages {
   if (input === undefined) return defaultMessages;
@@ -94,22 +117,24 @@ function liveIssues(context: EditorViewContext): readonly ValidationIssue[] {
 
 let nextFixedViewId = 0;
 
-type JsonMode = 'name' | 'basic' | 'expert';
+type JsonMode = 'name' | 'table' | 'basic' | 'expert';
 const EMPTY_BASIC_SCHEMA: JsonObject = {type: 'object', properties: {}};
 
 function initialMode(input: FixedInputViewDescription['inputs'][string], value: JsonValue | undefined): JsonMode {
   if (typeof value === 'string' && input.names !== undefined) return 'name';
-  if (input.basic !== undefined && (input.basicFits === true || value === undefined || value === '')) return 'basic';
+  const empty = value === undefined || value === '';
+  if (input.basic !== undefined && (input.basicFits === true || empty)) return empty || fitsSchemaTable(value) ? 'table' : 'basic';
   return 'expert';
 }
 
-/** A collapsible section for one JSON input: a status mark, then name, basic, or expert editing. */
+/** A collapsible section for one JSON input: a status mark, then name, table, basic, or expert editing. */
 function JsonSection({argument, input, entry, value, label, disabled, invalid, update, messages, renderForm}: {
   argument: string; input: FixedInputViewDescription['inputs'][string]; entry: JsonObject; value: JsonValue | undefined;
   label: string; disabled: boolean; invalid: boolean; messages: FixedInputViewMessages;
   update: (argument: string, value: JsonValue, buffer?: string) => void; renderForm?: FixedJsonFormRenderer;
 }): React.ReactElement {
   const modes: JsonMode[] = [...(input.names !== undefined ? ['name' as const] : []),
+    ...(input.basic !== undefined ? ['table' as const] : []),
     ...(input.basic !== undefined && renderForm ? ['basic' as const] : []), 'expert'];
   const [mode, setMode] = React.useState<JsonMode>(() => {
     const first = initialMode(input, value);
@@ -130,6 +155,13 @@ function JsonSection({argument, input, entry, value, label, disabled, invalid, u
         {!names.includes(current) && <option value={current} disabled>{current || messages.currentValue}</option>}
         {names.map(name => <option key={name} value={name}>{name}</option>)}
       </select>;
+  } else if (mode === 'table') {
+    if (empty || (input.basicFits === true && fitsSchemaTable(value))) {
+      body = <SchemaTable label={label} schema={record(value) ? value : EMPTY_BASIC_SCHEMA} buffer={buffer} disabled={disabled}
+        messages={messages} onChange={(schema, draft) => update(argument, draft === undefined ? schema : value ?? null, draft)} />;
+    } else if (typeof value === 'string') {
+      body = <button type="button" disabled={disabled} onClick={() => update(argument, EMPTY_BASIC_SCHEMA)}>{messages.startTable}</button>;
+    } else body = <p className="block-editor-fixed-json-unfit" role="note">{messages.tableUnfit}</p>;
   } else if (mode === 'basic' && renderForm) {
     if (input.basicFits === true) {
       body = renderForm({argument, label, data: value ?? EMPTY_BASIC_SCHEMA, disabled, onChange: data => update(argument, data)});
@@ -157,8 +189,12 @@ function JsonSection({argument, input, entry, value, label, disabled, invalid, u
     </summary>
     {modes.length > 1 && <div role="tablist" aria-label={`${label} ${messages.modes}`} className="block-editor-fixed-json-modes">
       {modes.map(item => <button key={item} type="button" role="tab" aria-selected={mode === item}
-        disabled={disabled && mode !== item} onClick={() => setMode(item)}>
-        {item === 'name' ? messages.modeName : item === 'basic' ? messages.modeBasic : messages.modeExpert}</button>)}
+        disabled={disabled && mode !== item} onClick={() => {
+          // Rows that cannot be saved exist only in the table; the other modes continue from the last valid schema.
+          if (item !== 'table' && isSchemaTableDraft(buffer)) update(argument, value ?? null);
+          setMode(item);
+        }}>
+        {item === 'name' ? messages.modeName : item === 'table' ? messages.modeTable : item === 'basic' ? messages.modeBasic : messages.modeExpert}</button>)}
     </div>}
     <div role="tabpanel">{body}</div>
   </details>;

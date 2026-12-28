@@ -34,7 +34,8 @@ const typeExpert = async (f, text) => {
 
 test('a json control opens in the mode its value fits and shows a ready mark', async t => {
   const basic = await domFixture(t, 'common-only', seed(BASIC), {options: options()});
-  assert.equal(mode(basic), 'basic');assert.equal(status(basic), 'ready');
+  assert.equal(mode(basic), 'table');assert.equal(status(basic), 'ready');
+  await act(async () => Simulate.click(tab(basic, 'Basic')));
   assert.ok(basic.container.querySelector('.block-editor-fixed-json [id^="block-editor-json-"]'), 'the basic form is rendered');
   const named = await domFixture(t, 'common-only', seed('Scored'), {options: options()});
   assert.equal(mode(named), 'name');
@@ -79,6 +80,7 @@ test('listNames and basic are refused on controls that are not json', () => {
 test('every button of the basic form shows what it does without an icon font', async t => {
   const f = await domFixture(t, 'common-only',
     seed('{"type":"object","properties":{"a":{"type":"number"},"b":{"type":"string"}},"required":["a","b"]}'), {options: options()});
+  await act(async () => Simulate.click(tab(f, 'Basic')));
   const panel = f.container.querySelector('.block-editor-fixed-json [role="tabpanel"]');
   const blank = [...panel.querySelectorAll('button')].filter(button => !button.textContent.trim());
   assert.deepEqual(blank.map(button => button.className), []);
@@ -104,6 +106,7 @@ test('the basic form has Japanese titles and still edits the same schema', async
   setDisplayLanguage('ja');t.after(() => setDisplayLanguage(undefined));
   const f = await domFixture(t, 'common-only',
     seed('{"type":"object","properties":{"a":{"type":"string","minLength":1,"enum":["x"]}},"required":["a"],"additionalProperties":false}'), {options: options()});
+  await act(async () => Simulate.click(tab(f, 'Basic')));
   const panel = f.container.querySelector('.block-editor-fixed-json [role="tabpanel"]');
   for (const title of ['オブジェクトの Schema', '説明', 'プロパティ', '必須のプロパティ', '宣言していないプロパティを許可する',
     '型', '許可する値', '最小の文字数']) assert.ok(panel.textContent.includes(title), title);
@@ -114,4 +117,73 @@ test('the basic form has Japanese titles and still edits the same schema', async
   const type = [...panel.querySelectorAll('select')].find(node => [...node.options].some(option => option.textContent === 'integer'));
   await act(async () => Simulate.change(type, {target: {value: [...type.options].find(option => option.textContent === 'integer').value}}));
   assert.equal(f.session.getDraft().inputs.SCHEMA.value.properties.a.type, 'integer');
+});
+
+const rows = f => [...f.container.querySelectorAll('[data-schema-row]')].map(row => {
+  const [name, type, required, remove] = row.querySelectorAll('input[type="text"], select, input[type="checkbox"], button');
+  return {row, name, type, required, remove};
+});
+const view = f => rows(f).map(row => [row.name.value, row.type.value, row.required.checked]);
+const set = (element, target) => act(async () => Simulate.change(element, {target}));
+const add = f => act(async () => Simulate.click(f.container.querySelector('[data-schema-add]')));
+const schemaOf = f => f.session.getDraft().inputs.SCHEMA.value;
+
+test('the table edits name, type and required and keeps every other keyword', async t => {
+  const f = await domFixture(t, 'common-only', seed(JSON.stringify({type: 'object', description: 'd', properties: {
+    a: {type: 'string', minLength: 1, description: 'first'}, b: {type: 'number'}, c: {type: 'boolean'}
+  }, required: ['c', 'a'], additionalProperties: false})), {options: options()});
+  assert.deepEqual(view(f), [['a', 'string', true], ['b', 'number', false], ['c', 'boolean', true]]);
+  assert.match(rows(f)[0].row.textContent, /minLength, Description/);
+  await set(rows(f)[0].name, {value: 'first'});
+  await set(rows(f)[1].type, {value: 'integer'});
+  await set(rows(f)[1].required, {checked: true});
+  await act(async () => Simulate.click(rows(f)[2].remove));
+  assert.deepEqual(await f.save(), {status: 'saved', changed: true});
+  assert.deepEqual(JSON.parse(f.requests[0].changes[0].value), {type: 'object', description: 'd', additionalProperties: false,
+    properties: {first: {type: 'string', minLength: 1, description: 'first'}, b: {type: 'integer'}}, required: ['first', 'b']});
+});
+
+test('a new row blocks saving until it has a name of its own', async t => {
+  const f = await domFixture(t, 'common-only', seed(BASIC), {options: options()});
+  await add(f);
+  assert.equal(document.activeElement, rows(f)[1].name);
+  for (const [name, message] of [['', 'Enter a name.'], ['a', 'This name is already used.']]) {
+    await set(rows(f)[1].name, {value: name});
+    assert.ok(rows(f)[1].row.textContent.includes(message));
+    assert.equal(status(f), 'attention');assert.equal(f.session.getState().canSave, false);
+    assert.equal((await f.save()).status, 'invalid');
+  }
+  await f.unmount();await f.mount();
+  assert.deepEqual(view(f), [['a', 'number', true], ['a', 'string', true]], 'the unfinished row survives a remount');
+  await set(rows(f)[1].name, {value: 'ab'});
+  assert.equal(status(f), 'ready');
+  assert.deepEqual(schemaOf(f), {type: 'object', properties: {a: {type: 'number'}, ab: {type: 'string'}}, required: ['a', 'ab']});
+});
+
+test('leaving the table with an unfinished row continues from the last valid schema', async t => {
+  const f = await domFixture(t, 'common-only', seed(BASIC), {options: options()});
+  await add(f);
+  await act(async () => Simulate.click(tab(f, 'Expert')));
+  assert.deepEqual(JSON.parse(f.container.querySelector('.block-editor-fixed-json textarea').value), JSON.parse(BASIC));
+  assert.equal(status(f), 'ready');
+});
+
+test('rows keep their place when a name looks like a number, and an array gets its items back', async t => {
+  const f = await domFixture(t, 'common-only',
+    seed('{"type":"object","properties":{"a":{"type":"array","items":{"type":"number"}},"b":{"type":"string"}}}'), {options: options()});
+  await set(rows(f)[1].name, {value: '1'});
+  assert.deepEqual(view(f).map(row => row[0]), ['a', '1']);
+  await set(rows(f)[0].type, {value: 'string'});
+  assert.deepEqual(schemaOf(f).properties.a, {type: 'string'});
+  await set(rows(f)[0].type, {value: 'array'});
+  assert.deepEqual(schemaOf(f).properties.a, {type: 'array', items: {type: 'number'}});
+});
+
+test('a schema the table cannot show in full opens in Basic', async t => {
+  const f = await domFixture(t, 'common-only', seed('{"type":"object","properties":{},"required":["ghost"]}'), {options: options()});
+  assert.equal(mode(f), 'basic');
+  await act(async () => Simulate.click(tab(f, 'Table')));
+  assert.equal(f.container.querySelector('.block-editor-schema-table'), null);
+  assert.ok(f.container.querySelector('.block-editor-fixed-json-unfit'));
+  assert.equal(f.session.getDraft().inputs.SCHEMA.changed, false);
 });
