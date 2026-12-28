@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {createRequire} from 'node:module';
 import {domFixture} from './fixtures/fixed-form-dom.ts';
 import {createFixedInputEditor} from '../dist/fixed-input-editor.js';
+import {setDisplayLanguage} from '../dist/language.js';
 const {act, Simulate} = createRequire(import.meta.url)('react-dom/test-utils');
 import {binding} from './fixtures/fixed-form-fixture.ts';
 
@@ -97,4 +98,20 @@ test('every button of the basic form shows what it does without an icon font', a
   const count = Object.keys(schema().properties).length;
   await click(panel.querySelector('.object-property-expand button, button.object-property-expand'));
   assert.equal(Object.keys(schema().properties).length, count + 1);
+});
+
+test('the basic form has Japanese titles and still edits the same schema', async t => {
+  setDisplayLanguage('ja');t.after(() => setDisplayLanguage(undefined));
+  const f = await domFixture(t, 'common-only',
+    seed('{"type":"object","properties":{"a":{"type":"string","minLength":1,"enum":["x"]}},"required":["a"],"additionalProperties":false}'), {options: options()});
+  const panel = f.container.querySelector('.block-editor-fixed-json [role="tabpanel"]');
+  for (const title of ['オブジェクトの Schema', '説明', 'プロパティ', '必須のプロパティ', '宣言していないプロパティを許可する',
+    '型', '許可する値', '最小の文字数']) assert.ok(panel.textContent.includes(title), title);
+  assert.doesNotMatch(panel.textContent, /Object schema|Description|Properties|Required|Allow|minLength/);
+  assert.equal(status(f), 'ready');
+  const ids = [...panel.querySelectorAll('[id]')].map(node => node.id);
+  assert.equal(new Set(ids).size, ids.length, 'ids are unique');
+  const type = [...panel.querySelectorAll('select')].find(node => [...node.options].some(option => option.textContent === 'integer'));
+  await act(async () => Simulate.change(type, {target: {value: [...type.options].find(option => option.textContent === 'integer').value}}));
+  assert.equal(f.session.getDraft().inputs.SCHEMA.value.properties.a.type, 'integer');
 });

@@ -10,6 +10,7 @@
 import React from 'react';
 import {createBlockEditorService} from './rjsf.js';
 import {setDisplayLanguage} from './language.js';
+import type {FixedInputViewMessages} from './fixed-input-view.js';
 import {BlockEditorDialog} from './react.js';
 import {attachTurboWarpBlockEditors} from './turbowarp.js';
 
@@ -19,10 +20,9 @@ export interface PlusIntl {
     readonly locale?: string;
     formatMessage(descriptor: {id: string; defaultMessage: string; description?: string}, values?: Record<string, string>): string;
 }
-type FixedInputMessages = Record<'reset' | 'readOnly' | 'unverified' | 'currentValue' | 'colorPicker' | 'invalidValue' | 'inactiveDraft', string>;
 type DialogMessages = Record<string, string>;
 
-export const fixedMessages = (intl: PlusIntl): FixedInputMessages => ({
+export const fixedMessages = (intl: PlusIntl): FixedInputViewMessages => ({
     reset: intl.formatMessage({id: 'tw.blockEditor.fixed.reset',
         defaultMessage: 'Reset',
         description: 'Reset one fixed input to its declared reset value'}),
@@ -43,7 +43,37 @@ export const fixedMessages = (intl: PlusIntl): FixedInputMessages => ({
         description: 'A fixed input is invalid'}),
     inactiveDraft: intl.formatMessage({id: 'tw.blockEditor.fixed.inactiveDraft',
         defaultMessage: 'Hidden edits are retained in this dialog and will not be saved while hidden.',
-        description: 'A hidden fixed input has unsaved edits'})
+        description: 'A hidden fixed input has unsaved edits'}),
+    ready: intl.formatMessage({id: 'tw.blockEditor.fixed.ready',
+        defaultMessage: 'Ready',
+        description: 'A JSON input has no problem'}),
+    needsAttention: intl.formatMessage({id: 'tw.blockEditor.fixed.needsAttention',
+        defaultMessage: 'Needs attention',
+        description: 'A JSON input has a problem'}),
+    modes: intl.formatMessage({id: 'tw.blockEditor.fixed.modes',
+        defaultMessage: 'mode',
+        description: 'Follows the name of a JSON input in the accessible name of its tabs'}),
+    modeName: intl.formatMessage({id: 'tw.blockEditor.fixed.modeName',
+        defaultMessage: 'Name',
+        description: 'Tab that chooses a named value'}),
+    modeBasic: intl.formatMessage({id: 'tw.blockEditor.fixed.modeBasic',
+        defaultMessage: 'Basic',
+        description: 'Tab that edits a JSON input in a form'}),
+    modeExpert: intl.formatMessage({id: 'tw.blockEditor.fixed.modeExpert',
+        defaultMessage: 'Expert',
+        description: 'Tab that edits a JSON input as text'}),
+    basicUnfit: intl.formatMessage({id: 'tw.blockEditor.fixed.basicUnfit',
+        defaultMessage: 'This value uses features the basic form cannot show. It is shown read-only; edit it in Expert.',
+        description: 'The basic form cannot hold this value'}),
+    startBasic: intl.formatMessage({id: 'tw.blockEditor.fixed.startBasic',
+        defaultMessage: 'Start a basic schema',
+        description: 'Button that replaces an empty or named value with a new schema'}),
+    invalidJson: intl.formatMessage({id: 'tw.blockEditor.fixed.invalidJson',
+        defaultMessage: 'This is not valid JSON yet.',
+        description: 'The JSON text cannot be parsed'}),
+    noNames: intl.formatMessage({id: 'tw.blockEditor.fixed.noNames',
+        defaultMessage: 'No names are defined.',
+        description: 'There is no named value to choose'})
 });
 
 export const dialogMessages = (intl: PlusIntl): DialogMessages => ({
@@ -124,7 +154,17 @@ export const plusBlockEditorTranslations: Readonly<Record<'en' | 'ja', Readonly<
         "tw.blockEditor.fixed.currentValue": "現在の値",
         "tw.blockEditor.fixed.colorPicker": "色を選択",
         "tw.blockEditor.fixed.invalidValue": "保存する前に値を確認してください。",
-        "tw.blockEditor.fixed.inactiveDraft": "非表示の編集内容はこの画面で保持されます。非表示のまま保存しても反映されません。"
+        "tw.blockEditor.fixed.inactiveDraft": "非表示の編集内容はこの画面で保持されます。非表示のまま保存しても反映されません。",
+        "tw.blockEditor.fixed.ready": "問題なし",
+        "tw.blockEditor.fixed.needsAttention": "確認が必要",
+        "tw.blockEditor.fixed.modes": "の編集方法",
+        "tw.blockEditor.fixed.modeName": "名前",
+        "tw.blockEditor.fixed.modeBasic": "基本",
+        "tw.blockEditor.fixed.modeExpert": "詳細",
+        "tw.blockEditor.fixed.basicUnfit": "基本のフォームでは表しきれない内容を含むため、ここでは表示だけします。「詳細」で編集してください。",
+        "tw.blockEditor.fixed.startBasic": "基本のフォームで Schema を作る",
+        "tw.blockEditor.fixed.invalidJson": "まだ正しい JSON になっていません。",
+        "tw.blockEditor.fixed.noNames": "定義された名前はありません。"
     },
     "en": {
         "tw.blockEditor.open": "Edit block",
@@ -146,7 +186,17 @@ export const plusBlockEditorTranslations: Readonly<Record<'en' | 'ja', Readonly<
         "tw.blockEditor.fixed.currentValue": "Current value",
         "tw.blockEditor.fixed.colorPicker": "color picker",
         "tw.blockEditor.fixed.invalidValue": "Check this value before saving.",
-        "tw.blockEditor.fixed.inactiveDraft": "Hidden edits are retained in this dialog and will not be saved while hidden."
+        "tw.blockEditor.fixed.inactiveDraft": "Hidden edits are retained in this dialog and will not be saved while hidden.",
+        "tw.blockEditor.fixed.ready": "Ready",
+        "tw.blockEditor.fixed.needsAttention": "Needs attention",
+        "tw.blockEditor.fixed.modes": "mode",
+        "tw.blockEditor.fixed.modeName": "Name",
+        "tw.blockEditor.fixed.modeBasic": "Basic",
+        "tw.blockEditor.fixed.modeExpert": "Expert",
+        "tw.blockEditor.fixed.basicUnfit": "This value uses features the basic form cannot show. It is shown read-only; edit it in Expert.",
+        "tw.blockEditor.fixed.startBasic": "Start a basic schema",
+        "tw.blockEditor.fixed.invalidJson": "This is not valid JSON yet.",
+        "tw.blockEditor.fixed.noNames": "No names are defined."
     }
 });
 
