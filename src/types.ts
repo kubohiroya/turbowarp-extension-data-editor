@@ -30,6 +30,11 @@ export interface BlockSnapshot extends BlockReference {
    * extension's block definition. Absent when the host cannot tell.
    */
   readonly defaults?: Readonly<Record<string, LiteralValue>>;
+  /**
+   * The read-only arguments the editor declared in `contextArguments`. A menu's value is its stored
+   * value, as a string. Absent when none are declared or the host does not support them.
+   */
+  readonly contextArguments?: Readonly<Record<string, ArgumentSlot>>;
 }
 
 export interface LiteralArgumentChange {
@@ -98,6 +103,11 @@ export interface EditorDescriptor {
   readonly editorId: string;
   readonly opcodes: readonly string[];
   readonly editableArguments: readonly string[];
+  /**
+   * Other arguments of the block the editor reads but never writes, such as the name that decides
+   * what an edited value means. A reporter in one of them does not stop the editor from opening.
+   */
+  readonly contextArguments?: readonly string[];
 }
 
 /** Optional presentation companion. It shares the draft and lifetime of the existing form. */

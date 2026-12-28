@@ -62,7 +62,7 @@ export function captureSnapshot(snapshot: BlockSnapshot, reference: BlockReferen
       Array.isArray(snapshot.arguments)) {
     throw new TypeError('The host returned an invalid block snapshot.');
   }
-  const entries = Object.entries(snapshot.arguments).map(([name, slot]) => {
+  const captureSlots = (slots: Readonly<Record<string, ArgumentSlot>>) => Object.freeze(Object.fromEntries(Object.entries(slots).map(([name, slot]) => {
     if (!slot || (slot.kind !== 'reporter' && slot.kind !== 'literal') ||
         (slot.kind === 'literal' && !isLiteral(slot.value))) {
       throw new TypeError(`Invalid argument slot: ${name}`);
@@ -71,22 +71,32 @@ export function captureSnapshot(snapshot: BlockSnapshot, reference: BlockReferen
       ? Object.freeze({kind: 'reporter'})
       : Object.freeze({kind: 'literal', value: slot.value});
     return [name, copy] as const;
-  });
+  })));
+  const context = snapshot.contextArguments;
+  if (context !== undefined && (!context || typeof context !== 'object' || Array.isArray(context))) {
+    throw new TypeError('The host returned invalid context arguments.');
+  }
   const defaults = captureDefaults(snapshot.defaults);
   return Object.freeze({
     ...captureReference(reference), opcode: snapshot.opcode, revision: snapshot.revision,
-    arguments: Object.freeze(Object.fromEntries(entries)), ...(defaults ? {defaults} : {})
+    arguments: captureSlots(snapshot.arguments), ...(defaults ? {defaults} : {}),
+    ...(context ? {contextArguments: captureSlots(context)} : {})
   });
 }
 
 export function sameSnapshot(left: BlockSnapshot, right: BlockSnapshot): boolean {
-  const names = Object.keys(left.arguments);
   return left.targetId === right.targetId && left.blockId === right.blockId &&
     left.opcode === right.opcode && left.revision === right.revision &&
-    names.length === Object.keys(right.arguments).length && names.every(name => {
-      const a = left.arguments[name]!;
-      const b = Object.hasOwn(right.arguments, name) ? right.arguments[name] : undefined;
-      return b !== undefined && a.kind === b.kind &&
-        (a.kind === 'reporter' || (b.kind === 'literal' && a.value === b.value));
-    });
+    sameSlots(left.arguments, right.arguments) &&
+    sameSlots(left.contextArguments ?? {}, right.contextArguments ?? {});
+}
+
+function sameSlots(left: Readonly<Record<string, ArgumentSlot>>, right: Readonly<Record<string, ArgumentSlot>>): boolean {
+  const names = Object.keys(left);
+  return names.length === Object.keys(right).length && names.every(name => {
+    const a = left[name]!;
+    const b = Object.hasOwn(right, name) ? right[name] : undefined;
+    return b !== undefined && a.kind === b.kind &&
+      (a.kind === 'reporter' || (b.kind === 'literal' && a.value === b.value));
+  });
 }

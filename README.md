@@ -174,6 +174,30 @@ See the [webpack 4 distribution and configuration API (Japanese)](docs/webpack4.
 
 Use `validateSchemaInput` from `/schema` for synchronous owner validation. Register explicit-bundle forms with `createSchemaBundleEditor` / `registerSchemaBundle` from `/rjsf`. A context provider supplies the time and configuration for each call. See the [Schema infrastructure guide (Japanese)](docs/schema.md) for UI support and treatment of existing APIs.
 
+### Choosing the schema from the block
+
+When blocks of one opcode need different fields, pass the optional `resolveSchemaBundle(snapshot)` to `createSchemaBundleEditor` / `registerSchemaBundle`.
+
+```ts
+api.registerSchemaBundle({
+  apiVersion: 1, extensionId: 'functions', editorId: 'call-arguments',
+  opcodes: ['functions_call'], argument: 'ARGS',
+  contextArguments: ['NAME'],
+  schemaBundle: genericArguments,
+  resolveSchemaBundle: snapshot => {
+    const name = snapshot.contextArguments?.NAME;
+    return name?.kind === 'literal' ? schemaForFunction(name.value) ?? null : null;
+  },
+  validationContext: () => ({consumerId: 'functions', nowMs: Date.now(), settings: null})
+});
+```
+
+- It is called once each time the form opens. The form and every check, including the one before saving, use that schema until the form closes.
+- Returning `null` selects the fixed `schemaBundle`.
+- An exception or an invalid schema is an error in opening that block. The stored value and the registration are unchanged.
+- `snapshot.arguments` holds only the edited `argument`. To read others, name them in `contextArguments` and read `snapshot.contextArguments`. Text, number and menu values are string `literal` slots; a plugged-in block or an empty input is `reporter`. These arguments cannot be written, and a `reporter` in one does not stop the form from opening.
+- Older hosts without `contextArguments` support leave `snapshot.contextArguments` absent, so read it optionally as above.
+
 The cross-repository validation record collected when introducing the existing SOURCE contract covers **14 contracts across 8 packages**. See the [revalidation procedure after Template separation (Japanese)](docs/template-fixture-separation.ja.md#current-verification) for the isolation index excluding Template and the two validation commands. This introduction record distinguishes 14 production contracts from 9 fixed-input contracts. For fixed-input implementation and GUI integration, see the final contract section below. Earlier results for 16 contracts across 9 packages and their starting conditions are retained in the [stage 1 history (Japanese)](docs/schema-stage1.ja.md).
 
 ## Optional editing examples

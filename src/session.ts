@@ -183,7 +183,8 @@ export class EditorSession implements EditorViewContext {
     this.#assertOpen();
     return isFixedInputEditor(this.#definition)
       ? captureFixedSnapshot(this.#snapshot as FixedBlockSnapshot, this.reference, this.#definition)
-      : captureSnapshot(this.#snapshot, this.reference);
+      // Already a frozen copy. Its identity is stable, so an editor can key per-session state on it.
+      : this.#snapshot;
   }
 
   mount(container: HTMLElement): () => void {

@@ -1,5 +1,5 @@
 import type {TurboWarpHostOptions, TurboWarpBlockEditorHost} from '../turbowarp.js';
-import type {BlockReference} from '../types.js';
+import type {ArgumentSlot, BlockReference} from '../types.js';
 import type {DescendantEditorHost, SubtreeArgumentChange, SubtreeSnapshot} from '../descendant-types.js';
 import type {FixedInputEditorHost} from '../fixed-input-types.js';
 import {blockDefaults} from './block-defaults.js';
@@ -138,6 +138,25 @@ const createBlockEditorHost = ({ScratchBlocks: nativeBlocks, workspace: nativeWo
             fields.set(name, {shadow, field, value: field.getValue()});
             signature.push(name, identify(shadow), identify(field), identify(vmShadow), shadow.id);
         }
+        // Read-only arguments: a literal is any one-field shadow (text, number or menu) or an inline field.
+        const context: Record<string, ArgumentSlot> = {};
+        for (const name of descriptor?.contextArguments ?? []) {
+            const input = block.getInput(name);
+            const source = input ? input.connection && input.connection.targetBlock() : block;
+            const names = !source || (input && !source.isShadow()) ? [] : input ?
+                source.inputList.flatMap(row => row.fieldRow).flatMap(field => field.name ? [field.name] : []) : [name];
+            const field = names.length === 1 ? source!.getField(names[0]!) : null;
+            let slot: ArgumentSlot = {kind: 'reporter'};
+            if (field) {
+                const vmSource = target.blocks.getBlock(source!.id);
+                const stored = vmSource && vmSource.fields[names[0]!];
+                const value = String(field.getValue());
+                // As above: never open against a change which has not reached the VM yet.
+                if (!stored || String(stored.id || stored.value) !== value) return null;
+                slot = {kind: 'literal', value};
+            }
+            Object.defineProperty(context, name, {value: slot, enumerable: true});
+        }
         const defaults = !structural && descriptor ? blockDefaults(vm, descriptor.extensionId, block.type) : undefined;
         return {
             snapshot: {
@@ -146,7 +165,8 @@ const createBlockEditorHost = ({ScratchBlocks: nativeBlocks, workspace: nativeWo
                 opcode: block.type,
                 revision: JSON.stringify(signature),
                 arguments: slots,
-                ...(defaults ? {defaults} : {})
+                ...(defaults ? {defaults} : {}),
+                ...(descriptor?.contextArguments ? {contextArguments: context} : {})
             },
             fields,
             block,
