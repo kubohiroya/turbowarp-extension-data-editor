@@ -1,5 +1,5 @@
 import type {
-  BlockEditorHost, BlockReference, BlockSnapshot, EditorDefinition, JsonObject, JsonValue, LiteralArgumentChange,
+  BlockEditorHost, BlockReference, BlockSnapshot, EditorDefinition, JsonObject, JsonValue, LiteralArgumentChange, LiteralValue,
   ValidationIssue
 } from './types.js';
 import type {SchemaJsonValue, SchemaValidationContext} from './schema-types.js';
@@ -104,8 +104,28 @@ export type FixedPreparedSave<C = null> =
   | {readonly kind: 'ready'; readonly changes: readonly LiteralArgumentChange[]; readonly context: SchemaValidationContext<C>}
   | {readonly kind: 'invalid'; readonly issues: readonly ValidationIssue[]};
 
+/**
+ * For a dynamic block that keeps its values in its own `mutation.blockInfo` instead of in fields.
+ * The block must be at the top of a script. Saving makes it again, because its shape can follow the values.
+ */
+export interface FixedInputStore {
+  /** Every declared argument's value, or null when the block has none. */
+  read(blockInfo: JsonObject): Record<string, LiteralValue> | null;
+  /** The `blockInfo` for these values, and the shadow for each input that has one. */
+  write(blockInfo: JsonObject, values: Readonly<Record<string, LiteralValue>>): {
+    readonly blockInfo: JsonObject;
+    readonly shadows: readonly {readonly input: string; readonly opcode: string; readonly blockInfo: JsonObject}[];
+    /**
+     * Called for each block of the script under it that has a `mutation.blockInfo` and no inputs: the
+     * `blockInfo` to make that block again with, or null to leave it.
+     */
+    readonly follow?: (opcode: string, blockInfo: JsonObject) => JsonObject | null;
+  };
+}
+
 export interface FixedInputEditorDefinition<C = null> extends EditorDefinition, FixedInputDeclaration {
   readonly saveContract: 'prepared-fixed-v1';
+  readonly store?: FixedInputStore;
   readFixed(snapshot: FixedBlockSnapshot): JsonObject;
   prepareFixedSave(draft: JsonObject, snapshot: FixedBlockSnapshot): FixedPreparedSave<C>;
   describeFixed?(draft: JsonObject, snapshot: FixedBlockSnapshot): FixedInputViewDescription;

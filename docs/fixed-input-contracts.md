@@ -56,6 +56,19 @@ commit直前にproject/target、親・shadow・field・VM、読取依存、登�
 正本branch policyのないgroupとfixed descendantsの集合保存は拒否する。Descendants ONでもfixed rootはsingle sessionで開く。旧SOURCE aggregateにfixed childが混在する場合は、そのchildを読取専用の不透明なノードとして含める。hostはfixed childのfield callback（`getValue`・`getText`・validator）を実行せず、VMのfield・input・shadowの値だけで同一性を照合する。fixed childには本文も書込み対象の引数もなく、そのchildへのpatchは全件拒否する。外部からfixed childが変わった場合は全体を無効化する。ownerの正本Schema・境界検査・依存固定は拡張側の責務であり、共通側の試験を製品の実測の代用にしない。
 
 
+## 値をmutationに持つブロック
+
+動的ブロックのように、値をfieldではなく自分の`mutation.blockInfo`に持つブロックは、`FixedInputEditorOptions.store`で読み書きを宣言する。フォーム・検査・競合の扱いは、fieldの固定入力と同じである。
+
+- `store.read(blockInfo)`は、宣言した全引数のliteralを返す。値が無いブロックでは`null`を返し、フォームを開かない。
+- `store.write(blockInfo, values)`は、新しい`blockInfo`と、それぞれの入力に入れるshadowブロック（`input`・`opcode`・`blockInfo`）を返す。
+- `store.write`が`follow(opcode, blockInfo)`も返すと、下の台本にある、入力を持たない動的ブロックのそれぞれについて呼ぶ。返した`blockInfo`でそのブロックを作り直し、`null`ならそのまま残す。
+- 対象は、台本の先頭にあるブロックだけとする。Blocklyの表示とVMの`blockInfo`が違う間は、開かない。
+- Blocklyは動的ブロックの形を一度しか受け取らないので、保存するとブロックを作り直す。ID、位置、下につないだ台本、コメントと、内容が変わらないshadowはそのまま残る。利用者が差し込んだブロックは、ワークスペースに残す。
+- 見えないワークスペースで先に作ってみて、作れなければ何も変えずに保存を失敗させる。保存全体を、1回のundo・redoで戻し、やり直せる。
+
+アイコンからフォームを開くには、ほかのブロックと同じく、ブロックの先頭が画像のfieldでなければならない。動的ブロックには拡張のアイコンが付かないので、`blockInfo`の`text`の先頭に`IMAGE`型の引数を置く。
+
 ## S3-3の有限policyとUI
 
 `FixedInputEditorOptions.branchPolicies`はselector・normalize（trim/lowercase）・有限case（保存value/alias、activeDependents、selector変更時のreadonly literal/nonempty要件）をownerが宣言する。caseのbinding overrideで固定Schema/read/encode/owner検査とcontrolを選ぶ。各Schemaは登録時にcompileし、実行時のreporter値やSchema生成providerは追加しない。common本体に特定拡張のproperty名・triggerを内蔵しない。

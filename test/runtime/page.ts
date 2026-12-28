@@ -8,12 +8,14 @@ import {attachTurboWarpBlockEditors} from '../../dist/turbowarp.js';
 import styles from '../../dist/react.css';
 import * as fixed from './fixed-fixture.ts';
 import * as preview from './preview-fixture.ts';
+import * as stored from './stored-fixture.ts';
 import * as theme from './theme-fixture.ts';
 
 // The theme fixture is two extensions; each kind registers what its project uses.
 const fixtures = {
     fixed: {register: fixed.register, projectJSON: fixed.projectJSON},
     preview: {register: preview.register, projectJSON: preview.projectJSON},
+    stored: {register: stored.register, projectJSON: stored.projectJSON},
     theme: {register: (Scratch: any) => theme.definitions.forEach(definition => theme.register(Scratch, definition)),
         projectJSON: theme.projectJSON}
 };
