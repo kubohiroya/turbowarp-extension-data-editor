@@ -84,6 +84,11 @@ export class EditorRegistry {
         definition.editableArguments.some(name => typeof name !== 'string' || !name)) {
       throw new TypeError('Expected distinct editable argument names.');
     }
+    const context = definition.contextArguments;
+    if (context !== undefined && (!Array.isArray(context) || new Set(context).size !== context.length ||
+        context.some(name => typeof name !== 'string' || !name || definition.editableArguments.includes(name)))) {
+      throw new TypeError('Expected distinct context argument names that are not editable.');
+    }
     if (typeof definition.read !== 'function' || typeof definition.validate !== 'function' ||
         typeof definition.createPatch !== 'function' ||
         (definition.mount !== undefined && typeof definition.mount !== 'function')) {
@@ -96,7 +101,8 @@ export class EditorRegistry {
     const entry = Object.freeze({
       ...definition,
       opcodes: Object.freeze([...definition.opcodes]),
-      editableArguments: Object.freeze([...definition.editableArguments])
+      editableArguments: Object.freeze([...definition.editableArguments]),
+      ...(context ? {contextArguments: Object.freeze([...context])} : {})
     });
     if (isFixedInputEditor(entry)) this.#fixedDeclarations.set(entry, captureFixedInputDeclaration(entry));
     this.#editors.set(key, entry);
@@ -116,7 +122,8 @@ export class EditorRegistry {
     if (!entry) return undefined;
     return Object.freeze({
       apiVersion: entry.apiVersion, extensionId: entry.extensionId, editorId: entry.editorId,
-      opcodes: entry.opcodes, editableArguments: entry.editableArguments
+      opcodes: entry.opcodes, editableArguments: entry.editableArguments,
+      ...(entry.contextArguments ? {contextArguments: entry.contextArguments} : {})
     });
   }
 

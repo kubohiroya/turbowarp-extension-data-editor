@@ -21,7 +21,7 @@
 
 `session.reference` は凍結した `{targetId, blockId}` を返す読み取り専用プロパティです。終了後も参照でき、同じ opcode の別インスタンスを識別できます。`ValidationIssue.path` があれば項目のエラー、省略時はフォーム全体のエラーとして扱います。エラーはこの reference、変更案は reference と `LiteralArgumentChange.argument` を組み合わせて対象へ対応づけます。opcode や表示名をインスタンスの識別子には使いません。
 
-`BlockSnapshot` は参照 ID、`opcode`、不透明な `revision`、引数スロットの集合を持ちます。引数は `{kind: 'literal', value: string | number | boolean}` または `{kind: 'reporter'}` です。reporter を評価したり、その計算結果を固定値として扱ったりしません。メニュー・変数参照など編集対象外のスロットはホストが除外します。
+`BlockSnapshot` は参照 ID、`opcode`、不透明な `revision`、引数スロットの集合を持ちます。引数は `{kind: 'literal', value: string | number | boolean}` または `{kind: 'reporter'}` です。reporter を評価したり、その計算結果を固定値として扱ったりしません。メニュー・変数参照など編集対象外のスロットはホストが除外します。定義の任意の`contextArguments`に挙げた引数は、読み取り専用の`snapshot.contextArguments`に入ります（[使い方](../README.ja.md#ブロックの内容に応じてスキーマを選ぶ)）。
 
 ホストは同じ ID の削除・再作成、スプライト切替、shadow の付け替え、引数変更、編集可能性の変更を revision や `null` に反映する必要があります。単に block ID を revision に流用してはいけません。コアは revision に加え opcode と引数値も比較しますが、ホストのライフサイクルを推測できません。
 

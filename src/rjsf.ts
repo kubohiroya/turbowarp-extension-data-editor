@@ -97,40 +97,78 @@ export interface SchemaEditorOptions {
 /** Explicit bundle opt-in; the provider supplies fresh immutable validation inputs per call. */
 export interface SchemaBundleEditorOptions<C = null> extends Omit<SchemaEditorOptions, 'schema'> {
   readonly schemaBundle: SchemaBundle;
+  /**
+   * Choose the schema from the block being edited. Called once each time the form opens; the form
+   * and every check until it closes use that result. `null` selects `schemaBundle`. If it throws or
+   * returns an invalid bundle, only that opening fails and the block keeps its value.
+   */
+  readonly resolveSchemaBundle?: (snapshot: BlockSnapshot) => SchemaBundle | null;
+  /** Other arguments `resolveSchemaBundle` and `validateData` read from `snapshot.contextArguments`. */
+  readonly contextArguments?: readonly string[];
   readonly validationContext: () => SchemaValidationContext<C>;
   readonly ownerValidate?: SyncOwnerValidator<C>;
 }
 
 export function createSchemaBundleEditor<C>(options: SchemaBundleEditorOptions<C>, features: EditorFeatureFlags = {}): EditorDefinition {
   const {schemaBundle, validationContext: provider, ownerValidate, apiVersion, extensionId, editorId,
-    opcodes, argument, format, uiSchema, validateData} = options;
-  let bundle: SchemaBundle;
-  try {bundle = snapshotJson(schemaBundle) as unknown as SchemaBundle;}
-  catch {throw new TypeError('Invalid schema bundle.');}
-  const result = compileSchemaBundle(bundle);
-  if (result.kind !== 'compiled') throw new TypeError(`Schema bundle compilation failed: ${result.diagnostics[0].code}`);
-  const schema = schemaView(bundle);
-  const issuesFor = (data: JsonValue): readonly ValidationIssue[] => {
-    let context: SchemaValidationContext<C>;
-    try {
-      context = provider();
-      if (context && typeof context === 'object') {
-        const prototype = Object.getPrototypeOf(context);
-        if (prototype !== Object.prototype && prototype !== null) {
-          // Drain rejected native/cross-realm promises from a malformed synchronous provider.
-          try {void Promise.prototype.then.call(context as unknown as Promise<unknown>, () => undefined, () => undefined);}
-          catch { /* The common context guard rejects other non-JSON instances below. */ }
+    opcodes, argument, format, uiSchema, validateData, resolveSchemaBundle, contextArguments} = options;
+  if (resolveSchemaBundle !== undefined && typeof resolveSchemaBundle !== 'function') {
+    throw new TypeError('resolveSchemaBundle must be a function.');
+  }
+  const flags = captureFeatureFlags(features);
+  const createForm = (schemaBundle: SchemaBundle): EditorDefinition => {
+    let bundle: SchemaBundle;
+    try {bundle = snapshotJson(schemaBundle) as unknown as SchemaBundle;}
+    catch {throw new TypeError('Invalid schema bundle.');}
+    const result = compileSchemaBundle(bundle);
+    if (result.kind !== 'compiled') throw new TypeError(`Schema bundle compilation failed: ${result.diagnostics[0].code}`);
+    const schema = schemaView(bundle);
+    const issuesFor = (data: JsonValue): readonly ValidationIssue[] => {
+      let context: SchemaValidationContext<C>;
+      try {
+        context = provider();
+        if (context && typeof context === 'object') {
+          const prototype = Object.getPrototypeOf(context);
+          if (prototype !== Object.prototype && prototype !== null) {
+            // Drain rejected native/cross-realm promises from a malformed synchronous provider.
+            try {void Promise.prototype.then.call(context as unknown as Promise<unknown>, () => undefined, () => undefined);}
+            catch { /* The common context guard rejects other non-JSON instances below. */ }
+          }
         }
-      }
-    } catch {return [{message: 'Validation could not complete: owner-context-invalid.'}];}
-    const validation = validateSchemaInput(result.validator, data, {context, ...(ownerValidate !== undefined ? {ownerValidate} : {})});
-    if (validation.kind === 'valid') return [];
-    if (validation.kind === 'execution-error') return validation.diagnostics.map(d => ({message: `Validation could not complete: ${d.code}.`}));
-    return toValidationIssues(validation.diagnostics);
+      } catch {return [{message: 'Validation could not complete: owner-context-invalid.'}];}
+      const validation = validateSchemaInput(result.validator, data, {context, ...(ownerValidate !== undefined ? {ownerValidate} : {})});
+      if (validation.kind === 'valid') return [];
+      if (validation.kind === 'execution-error') return validation.diagnostics.map(d => ({message: `Validation could not complete: ${d.code}.`}));
+      return toValidationIssues(validation.diagnostics);
+    };
+    return createSchemaEditorImpl({apiVersion, extensionId, editorId, opcodes, argument, schema,
+      ...(format === undefined ? {} : {format}), ...(uiSchema === undefined ? {} : {uiSchema}),
+      ...(validateData === undefined ? {} : {validateData})}, {issuesFor, dialect: result.validator.dialect}, flags);
   };
-  return createSchemaEditorImpl({apiVersion, extensionId, editorId, opcodes, argument, schema,
-    ...(format === undefined ? {} : {format}), ...(uiSchema === undefined ? {} : {uiSchema}),
-    ...(validateData === undefined ? {} : {validateData})}, {issuesFor, dialect: result.validator.dialect}, captureFeatureFlags(features));
+  const fixed = createForm(schemaBundle);
+  const base = {...fixed, ...(contextArguments === undefined ? {} : {contextArguments})};
+  if (!resolveSchemaBundle) return base;
+  // Sessions keep one snapshot object from open to close, so it identifies the form chosen for them.
+  const forms = new WeakMap<BlockSnapshot, EditorDefinition>();
+  const formFor = (snapshot: BlockSnapshot): EditorDefinition => {
+    let form = forms.get(snapshot);
+    if (!form) {
+      const resolved = resolveSchemaBundle(snapshot);
+      form = resolved === null ? fixed : createForm(resolved);
+      forms.set(snapshot, form);
+    }
+    return form;
+  };
+  return {...base,
+    read: snapshot => formFor(snapshot).read(snapshot),
+    validate: (draft, snapshot) => formFor(snapshot).validate(draft, snapshot),
+    createPatch: (draft, snapshot) => formFor(snapshot).createPatch(draft, snapshot),
+    mount: (container, context) => {
+      const snapshot = context.getSnapshot?.();
+      if (!snapshot) throw new TypeError('A block-dependent schema requires a captured snapshot.');
+      return formFor(snapshot).mount!(container, context);
+    }
+  };
 }
 
 export interface BlockEditorRegistrationAPI {

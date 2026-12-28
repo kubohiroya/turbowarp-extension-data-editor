@@ -25,7 +25,8 @@ const collectBlockEditorSubtree = ({ScratchBlocks, reference, inspect, generatio
         }
         const record = inspect({targetId: reference.targetId, blockId: id}, true);
         if (!record) throw pending;
-        if (record.block.outputConnection) invalid('A reporter cannot be a statement descendant.');
+        // The opened block itself may be a reporter or Boolean; only its descendants must be statements.
+        if (depth > 0 && record.block.outputConnection) invalid('A reporter cannot be a statement descendant.');
         records.set(id, record);
         const branches: StatementBranch[] = [];
         nodes.push({block: record.snapshot, branches});

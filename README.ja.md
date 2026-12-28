@@ -175,6 +175,30 @@ npm install --save-exact @kubohiroya/turbowarp-extension-data-editor@0.11.11
 
 同期owner検証には`/schema`の`validateSchemaInput`を利用できます。明示bundleフォームは`/rjsf`の`createSchemaBundleEditor` / `registerSchemaBundle`で登録します。context providerは呼出しごとに時刻・設定を渡します。表示上の対応範囲と既存APIの扱いは[Schema基盤](docs/schema.md)を参照してください。
 
+### ブロックの内容に応じてスキーマを選ぶ
+
+同じopcodeでもブロックの内容によって項目が変わるときは、`createSchemaBundleEditor` / `registerSchemaBundle`に任意の`resolveSchemaBundle(snapshot)`を渡します。
+
+```ts
+api.registerSchemaBundle({
+  apiVersion: 1, extensionId: 'functions', editorId: 'call-arguments',
+  opcodes: ['functions_call'], argument: 'ARGS',
+  contextArguments: ['NAME'],
+  schemaBundle: genericArguments,
+  resolveSchemaBundle: snapshot => {
+    const name = snapshot.contextArguments?.NAME;
+    return name?.kind === 'literal' ? schemaForFunction(name.value) ?? null : null;
+  },
+  validationContext: () => ({consumerId: 'functions', nowMs: Date.now(), settings: null})
+});
+```
+
+- フォームを開くたびに1回だけ呼び、閉じるまで表示と検査（保存前を含む）に同じスキーマを使います。
+- `null`を返すと、固定の`schemaBundle`を使います。
+- 例外や不正なスキーマは、そのブロックを開くときのエラーになります。元の値と登録は変わりません。
+- `snapshot.arguments`に入るのは、編集する`argument`だけです。ほかの引数を読むときは`contextArguments`に名前を挙げ、`snapshot.contextArguments`から読みます。文字・数値・メニューの値は文字列の`literal`、差し込まれたブロックや空の欄は`reporter`になります。ここに挙げた引数は書き換えられず、`reporter`でもフォームは開きます。
+- `contextArguments`に対応しない古いホストでは`snapshot.contextArguments`がないため、上の例のように省略を許して読みます。
+
 既存SOURCE契約の導入時に採取した横断検証記録は**14契約・8 package**です。[Template分離後の再検証手順](docs/template-fixture-separation.ja.md#current-verification)で、Templateを含まないisolation indexと2つの検証commandを確認してください。この導入時記録では14本番契約と9固定契約を区別しています。固定入力の実装・GUI接続は末尾の契約節を参照してください。旧16契約・9 packageの結果と当時の開始条件は[段階1の履歴](docs/schema-stage1.ja.md)として保持します。
 
 ## Optional editing examples

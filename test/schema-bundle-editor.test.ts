@@ -119,3 +119,75 @@ test('registration snapshots one bundle value for both canonical checks and form
   Object.defineProperty(options, 'schemaBundle', {enumerable: true, get() {reads++;return reads === 1 ? bundle() : alternate;}});
   assert.doesNotThrow(() => createSchemaBundleEditor(options));assert.equal(reads, 1);
 });
+
+const formBundle = properties => {
+  const b = bundle('2020-12');
+  b.root.document = {type: 'object', properties, required: Object.keys(properties)};b.resources = [];
+  b.provenance.canonicalSources = [source];return b;
+};
+const functions = {add: {a: {type: 'number'}, b: {type: 'number'}}, greet: {name: {type: 'string'}}};
+/** Two blocks of one opcode; NAME decides the fields, as in named-functions' `call function`. */
+function dynamicFixture(name, stored, options = {}) {
+  let resolved = 0, committed = 0;
+  const definition = createSchemaBundleEditor({apiVersion: 1, extensionId: 'owner', editorId: 'dynamic', opcodes: ['owner_call'],
+    argument: 'ARGS', contextArguments: ['NAME'], schemaBundle: formBundle({}), validationContext: () => context,
+    resolveSchemaBundle: snapshot => {
+      resolved++;const slot = snapshot.contextArguments.NAME;
+      return slot.kind === 'literal' && functions[slot.value] ? formBundle(functions[slot.value]) : null;
+    }, ...options});
+  const registry = new EditorRegistry();registry.register(definition);
+  const block = {targetId: 'sprite', blockId: name, opcode: 'owner_call', revision: '1',
+    arguments: {ARGS: {kind: 'literal', value: stored}}, contextArguments: {NAME: {kind: 'literal', value: name}}};
+  const host = {readBlock: () => block, commit: request => {committed++;block.arguments.ARGS.value = request.changes[0].value;}};
+  return {open: () => registry.open(block, host), registry, block, resolved: () => resolved, committed: () => committed};
+}
+async function mounted(t, session) {
+  const container = document.createElement('div');document.body.append(container);
+  t.after(() => {session.dispose();container.remove();});
+  let unmount;await act(async () => {unmount = session.mount(container);});
+  return {container, unmount, inputs: () => [...container.querySelectorAll('input')].map(input => [input.type, input.value])};
+}
+
+test('blocks of one opcode show the form their content selects, resolved once per opening', async t => {
+  const add = dynamicFixture('add', '{"a":1,"b":2}'), session = add.open();
+  const greet = dynamicFixture('greet', '{"name":"Aki"}');
+  const view = await mounted(t, session);
+  assert.deepEqual(view.inputs(), [['number', '1'], ['number', '2']]);
+  assert.deepEqual((await mounted(t, greet.open())).inputs(), [['text', 'Aki']]);
+
+  // The check before saving uses the displayed schema, also after a remount and a function change.
+  functions.add.b.maximum = 0;t.after(() => {delete functions.add.b.maximum;});
+  await act(async () => {view.unmount();session.mount(view.container);});
+  await act(async () => {session.setDraft({data: {a: 'text', b: 2}});});
+  const refused = await session.save();assert.equal(refused.status, 'invalid');assert.deepEqual(refused.issues.map(issue => issue.path), ['/a']);
+  await act(async () => {session.setDraft({data: {a: 5, b: 2}});});
+  await act(async () => {assert.equal((await session.save()).status, 'saved');});
+  assert.equal(add.block.arguments.ARGS.value, '{"a":5,"b":2}');assert.equal(add.resolved(), 1);
+  // Opening again asks again.
+  const again = add.open();assert.equal(add.resolved(), 2);assert.equal((await again.save()).status, 'invalid');again.dispose();
+});
+
+test('null selects the fixed bundle', async t => {
+  const f = dynamicFixture('unknown', '{"kept":1}', {schemaBundle: formBundle({kept: {type: 'number'}})});
+  const session = f.open();assert.deepEqual((await mounted(t, session)).inputs(), [['number', '1']]);
+  session.setDraft({data: {}});assert.equal((await session.save()).status, 'invalid');
+});
+
+test('an invalid resolved schema fails that opening only and keeps the stored value', async () => {
+  const bad = {broken: {type: 'no-such-type'}};
+  const f = dynamicFixture('add', '{"a":1,"b":2}', {resolveSchemaBundle: snapshot =>
+    snapshot.contextArguments.NAME.value === 'add' ? formBundle(bad) : null});
+  assert.throws(() => f.open(), /Schema bundle compilation failed/);
+  assert.equal(f.committed(), 0);assert.equal(f.block.arguments.ARGS.value, '{"a":1,"b":2}');
+  assert.ok(f.registry.resolve('owner_call'));
+  f.block.contextArguments.NAME.value = 'other';
+  const session = f.open();assert.deepEqual(session.getDraft(), {data: {a: 1, b: 2}});session.dispose();
+  assert.throws(() => dynamicFixture('add', '{}', {resolveSchemaBundle: () => {throw Error('lookup');}}).open(), /lookup/);
+});
+
+test('invalid resolver and context argument declarations are refused at registration', () => {
+  assert.throws(() => dynamicFixture('add', '{}', {resolveSchemaBundle: {}}), /must be a function/);
+  for (const contextArguments of ['NAME', ['ARGS'], ['NAME', 'NAME'], ['']]) {
+    assert.throws(() => dynamicFixture('add', '{}', {contextArguments}), /context argument names/);
+  }
+});
