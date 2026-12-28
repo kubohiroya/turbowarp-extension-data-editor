@@ -21,7 +21,7 @@ const messages = {title: 'ブロックを編集', saving: '保存中', cancel: '
 
 test('dialog titles identify the edited block and pass its icon to the host modal', async t => {
   for (const [title, expected, name = 'データを設定'] of [
-    ['ブロックを編集', 'データを設定を編集'], ['Edit block', 'Edit データを設定'],
+    ['ブロックを編集', '「データを設定」を編集'], ['ブロックを編集', '「関数 add (a) を定義する」を編集', '関数 add (a) を定義する'], ['Edit block', 'Edit データを設定'],
     ['{name}の編集', 'データを設定の編集'],
     ['ブロックを編集', 'asset (Turtle) = JSONを編集', 'asset (Turtle) = JSON'],
     ['Edit block', 'Edit asset (Turtle) = JSON', 'asset (Turtle) = JSON']
@@ -62,7 +62,7 @@ test('dialog uses the root label in a hierarchy and retains the generic title wi
       session, ModalComponent: Modal, messages, styles: {}, onClose: () => {},
       nodeLabels: {root: '親ブロック', child: '子ブロック'}
     }), container); });
-    assert.equal(modalProps.contentLabel, hierarchy ? '親ブロックを編集' : 'ブロックを編集');
+    assert.equal(modalProps.contentLabel, hierarchy ? '「親ブロック」を編集' : 'ブロックを編集');
     assert.equal(modalProps.headerImage, undefined);
     await act(async () => { ReactDOM.unmountComponentAtNode(container); });
   }

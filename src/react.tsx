@@ -201,6 +201,9 @@ class DescendantTree extends React.Component<TreeProps, {expanded: Set<string>; 
   }
 }
 
+/** A Japanese block label is often a whole phrase (「…を定義する」), which cannot take 「を編集」 without quotes. */
+const quoteJapanese = (name: string): string => /[\u3040-\u30ff\u3400-\u9fff]/.test(name) ? `「${name}」` : name;
+
 /** The host injects its modal, localized strings and stylesheet mapping; no GUI imports are needed. */
 export class BlockEditorDialog extends React.Component<
   BlockEditorDialogProps,
@@ -358,7 +361,7 @@ export class BlockEditorDialog extends React.Component<
     const appearance = rootId ? this.props.nodeAppearances?.[rootId] : undefined;
     const name = appearance?.name || (rootId ? this.props.nodeLabels?.[rootId] : undefined) || root?.opcode;
     const title = name ? messages.title.includes('{name}') ? messages.title.replace('{name}', () => name) :
-      /ブロック|block/i.test(messages.title) ? messages.title.replace(/ブロック|block/i, () => name) :
+      /ブロック|block/i.test(messages.title) ? messages.title.replace(/ブロック|block/i, word => word === 'ブロック' ? quoteJapanese(name) : name) :
         `${name}: ${messages.title}` : messages.title;
     return <ModalComponent className={`${styles.modalContent || ''} ${hierarchy ? styles.hierarchyModal : ''} ${
       this.props.className || ''}`} contentLabel={title} {...(appearance?.iconURI ? {headerImage: appearance.iconURI} : {})}
