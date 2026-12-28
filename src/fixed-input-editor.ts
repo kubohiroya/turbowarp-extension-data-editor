@@ -6,7 +6,7 @@ import {fitsBasicJsonSchema} from './json-schema-authoring.js';
 import {captureFixedInputDeclaration, captureFixedSnapshot} from './fixed-input-snapshot.js';
 import {resolveFixedBranches, validateFixedBranchChanges} from './fixed-input-branches.js';
 import type {FixedBlockSnapshot, FixedInputBranchRule, FixedInputControl, FixedInputDeclaration, FixedInputEditorDefinition,
-  FixedInputViewDescription, FixedInputViewInput, FixedPreparedSave} from './fixed-input-types.js';
+  FixedInputStore, FixedInputViewDescription, FixedInputViewInput, FixedPreparedSave} from './fixed-input-types.js';
 import type {CompiledSchema, SchemaBundle, SchemaValidationContext} from './schema-types.js';
 import type {EditorDefinition, JsonObject, JsonValue, LiteralArgumentChange, LiteralValue, ValidationIssue} from './types.js';
 
@@ -41,6 +41,8 @@ export interface FixedInputEditorOptions<C = null> {
   readonly branchPolicies?: readonly FixedInputBranchPolicy<C>[];
   readonly bindings: readonly FixedInputBinding<C>[];
   readonly validationContext: () => SchemaValidationContext<C>;
+  /** Where the values are, when the block keeps them itself and not in fields. */
+  readonly store?: FixedInputStore;
 }
 function fixedDeclarationError(): never {throw new TypeError('Invalid fixed editor declaration.');}
 function plainDeclaration(value: unknown): void {
@@ -78,6 +80,14 @@ function declarationJson(value: unknown): ReturnType<typeof snapshotJson> {
 function fixedDeclaration(value: FixedInputDeclaration): FixedInputDeclaration {
   try {return captureFixedInputDeclaration(value);} catch {return fixedDeclarationError();}
 }
+function captureStore(value: unknown): {store?: FixedInputStore} {
+  if (value === undefined) return {};
+  plainDeclaration(value);
+  const read = ownData(value, 'read');
+  const write = ownData(value, 'write');
+  if (typeof read !== 'function' || typeof write !== 'function') return fixedDeclarationError();
+  return {store: Object.freeze({read: read as FixedInputStore['read'], write: write as FixedInputStore['write']})};
+}
 function captureOpcodes(value: unknown, extensionId: string): readonly string[] {
   const items = declarationJson(value);
   if (!Array.isArray(items) || !items.length || items.some(opcode => typeof opcode !== 'string' ||
@@ -112,7 +122,7 @@ export function captureFixedInputEditorDefinition<C = null>(value: FixedInputEdi
       typeof readFixed !== 'function' || typeof prepareFixedSave !== 'function' ||
       (mount !== undefined && typeof mount !== 'function') ||
       (describeFixed !== undefined && typeof describeFixed !== 'function')) return fixedDeclarationError();
-  return Object.freeze({apiVersion, extensionId, editorId, opcodes, saveContract, ...declaration,
+  return Object.freeze({apiVersion, extensionId, editorId, opcodes, saveContract, ...declaration, ...captureStore(ownData(value, 'store', true)),
     read: read as EditorDefinition['read'], validate: validate as EditorDefinition['validate'], createPatch: createPatch as EditorDefinition['createPatch'],
     readFixed: readFixed as FixedInputEditorDefinition<C>['readFixed'], prepareFixedSave: prepareFixedSave as FixedInputEditorDefinition<C>['prepareFixedSave'],
     ...(describeFixed === undefined ? {} : {describeFixed: describeFixed as NonNullable<FixedInputEditorDefinition<C>['describeFixed']>}),
@@ -418,7 +428,7 @@ export function createFixedInputEditor<C = null>(options: FixedInputEditorOption
       Object.freeze({selector, status, ...(value === undefined ? {} : {value})})))});
   };
   return Object.freeze({
-    apiVersion, extensionId, editorId, opcodes, ...declaration,
+    apiVersion, extensionId, editorId, opcodes, ...declaration, ...captureStore(ownData(options, 'store', true)),
     saveContract: 'prepared-fixed-v1' as const,
     read: () => {throw new TypeError('Fixed editors require a compatible host.');},
     validate: () => [diagnostic('fixed-host-required')],

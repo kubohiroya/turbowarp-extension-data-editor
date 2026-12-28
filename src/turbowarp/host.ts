@@ -7,6 +7,7 @@ import type {BlockRecord, NativeChange, NativeScratchBlocks, NativeWorkspace, Na
 import {BlockEditorConflictError, DESCENDANT_EDITING_CAPABILITY} from '../index.js';
 import collectBlockEditorSubtree from './subtree.js';
 import createFixedInputPort from './fixed-transaction.js';
+import createStoredValuesPort from './stored-values.js';
 
 const owns = (object: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(object, key);
 
@@ -325,29 +326,31 @@ const createBlockEditorHost = ({ScratchBlocks: nativeBlocks, workspace: nativeWo
         };
     }
     if (enableFixedInputs === true) {
-        host.fixedInputs = createFixedInputPort({ScratchBlocks, workspace, vm, registry, identify, onError,
-            subscribeScope: listener => {
-                fixedScopeListeners.add(listener);
-                return () => { fixedScopeListeners.delete(listener); };
-            },
-            getState: () => ({disposed, revision, generation, externalRevision}),
-            begin: () => {
-                committing = true;
-                fixedTransaction = {events: new WeakSet(), revisions: 0, versions: new Map()};
-            },
-            markEvent: event => fixedTransaction!.events.add(event),
-            finish: succeeded => {
-                if (!succeeded) {
-                    revision -= fixedTransaction!.revisions;
-                    for (const [id, delta] of fixedTransaction!.versions) {
-                        const remaining = (versions.get(id) || 0) - delta;
-                        if (remaining > 0) versions.set(id, remaining);
-                        else versions.delete(id);
-                    }
+        const subscribeScope = (listener: () => void) => {
+            fixedScopeListeners.add(listener);
+            return () => { fixedScopeListeners.delete(listener); };
+        };
+        const getState = () => ({disposed, revision, generation, externalRevision});
+        const begin = () => {
+            committing = true;
+            fixedTransaction = {events: new WeakSet(), revisions: 0, versions: new Map()};
+        };
+        const finish = (succeeded: boolean) => {
+            if (!succeeded) {
+                revision -= fixedTransaction!.revisions;
+                for (const [id, delta] of fixedTransaction!.versions) {
+                    const remaining = (versions.get(id) || 0) - delta;
+                    if (remaining > 0) versions.set(id, remaining);
+                    else versions.delete(id);
                 }
-                fixedTransaction = null;
-                committing = false;
-            }});
+            }
+            fixedTransaction = null;
+            committing = false;
+        };
+        const fields = createFixedInputPort({ScratchBlocks, workspace, vm, registry, identify, onError, subscribeScope,
+            getState, begin, markEvent: event => fixedTransaction!.events.add(event), finish});
+        host.fixedInputs = createStoredValuesPort({fields, ScratchBlocks, workspace, vm, registry, identify, subscribeScope,
+            getState, begin, finish});
     }
     return host;
 };

@@ -13,7 +13,7 @@ import {isPreparedEditor} from './prepared-save.js';
 import {isFixedInputEditor, captureFixedInputEditorDefinition} from './fixed-input-editor.js';
 import {captureFixedInputDeclaration, captureFixedSnapshot} from './fixed-input-snapshot.js';
 import {supportsFixedInputEditing} from './fixed-input-types.js';
-import type {FixedInputDeclaration, FixedInputEditorDefinition} from './fixed-input-types.js';
+import type {FixedInputDeclaration, FixedInputEditorDefinition, FixedInputStore} from './fixed-input-types.js';
 
 export class EditorRegistry {
   #previews = new Map<string, BlockPreviewDefinition>();
@@ -131,6 +131,12 @@ export class EditorRegistry {
   resolveFixed(opcode: string): FixedInputDeclaration | undefined {
     const entry = this.#opcodes.get(opcode);
     return entry ? this.#fixedDeclarations.get(entry) : undefined;
+  }
+
+  /** Where the blocks of this fixed registration keep their values, when that is not in fields. */
+  resolveStore(opcode: string): FixedInputStore | undefined {
+    const entry = this.#opcodes.get(opcode);
+    return entry && isFixedInputEditor(entry) ? entry.store : undefined;
   }
 
   open(reference: BlockReference, host: BlockEditorHost): EditorSession | undefined {
