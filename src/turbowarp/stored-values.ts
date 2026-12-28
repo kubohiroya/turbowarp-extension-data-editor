@@ -165,7 +165,8 @@ export default function createStoredValuesPort({fields, ScratchBlocks, workspace
         const changed = changes.filter(({argument, value}) => !Object.is(value, current.values[argument]));
         if (!changed.length) return;
         const written = store.write(current.blockInfo as never,
-            {...current.values, ...Object.fromEntries(changed.map(({argument, value}) => [argument, value]))});
+            {...current.values, ...Object.fromEntries(changed.map(({argument, value}) => [argument, value]))},
+            Object.fromEntries(request.changes.flatMap(({argument, renames}) => renames ? [[argument, renames]] : [])));
         const {Events, Xml} = blockly;
         if (!Events.isEnabled() || !Events.recordUndo || Events.getGroup()) {
             throw new Error('The workspace is busy or its undo API is unsupported.');

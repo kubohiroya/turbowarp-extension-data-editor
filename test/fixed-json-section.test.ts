@@ -187,3 +187,32 @@ test('a schema the table cannot show in full opens in Basic', async t => {
   assert.ok(f.container.querySelector('.block-editor-fixed-json-unfit'));
   assert.equal(f.session.getDraft().inputs.SCHEMA.changed, false);
 });
+
+test('the table reports which property took which name, also when two names are exchanged', async t => {
+  const open = () => domFixture(t, 'common-only', seed('{"type":"object","properties":{"a":{"type":"number"},"b":{"type":"string"}}}'), {options: options()});
+  const names = async (f, ...values) => {for (const [index, value] of values.entries()) await set(rows(f)[index].name, {value});};
+  const renamesOf = async f => {await f.save();return f.requests[0].changes[0].renames;};
+
+  const swapped = await open();
+  await names(swapped, 'b', 'a');
+  assert.deepEqual(await renamesOf(swapped), [['a', 'b'], ['b', 'a']]);
+
+  const replaced = await open();
+  await act(async () => Simulate.click(rows(replaced)[1].remove));
+  await add(replaced);await set(rows(replaced)[1].name, {value: 'c'});
+  assert.deepEqual(await renamesOf(replaced), [], 'a new row is not a renamed one');
+
+  const again = await open();
+  await names(again, 'x');await add(again);await set(rows(again)[2].name, {value: 'a'});
+  await again.unmount();await again.mount();
+  await names(again, 'y');await set(rows(again)[2].name, {value: 'z'});
+  assert.deepEqual(await renamesOf(again), [['a', 'y']]);
+
+  const mixed = await open();
+  await names(mixed, 'x');
+  await act(async () => Simulate.click(tab(mixed, 'Expert')));
+  await typeExpert(mixed, '{"type":"object","properties":{"x":{"type":"number"}}}');
+  await act(async () => Simulate.click(tab(mixed, 'Table')));
+  await names(mixed, 'y');
+  assert.equal(await renamesOf(mixed), undefined, 'an edit elsewhere loses track');
+});

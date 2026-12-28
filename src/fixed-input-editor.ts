@@ -8,7 +8,7 @@ import {resolveFixedBranches, validateFixedBranchChanges} from './fixed-input-br
 import type {FixedBlockSnapshot, FixedInputBranchRule, FixedInputControl, FixedInputDeclaration, FixedInputEditorDefinition,
   FixedInputStore, FixedInputViewDescription, FixedInputViewInput, FixedPreparedSave} from './fixed-input-types.js';
 import type {CompiledSchema, SchemaBundle, SchemaValidationContext} from './schema-types.js';
-import type {EditorDefinition, JsonObject, JsonValue, LiteralArgumentChange, LiteralValue, ValidationIssue} from './types.js';
+import type {EditorDefinition, JsonObject, JsonValue, LiteralArgumentChange, LiteralValue, Renames, ValidationIssue} from './types.js';
 
 export interface FixedInputBinding<C = null> {
   readonly argument: string;
@@ -160,6 +160,13 @@ function sameProjection(left: JsonValue, right: JsonValue): boolean {
   const names = Object.keys(left);
   return names.length === Object.keys(right).length && names.every(name => Object.hasOwn(right, name) && sameProjection(left[name]!, right[name]!));
 }
+/** `{renames}` when `value` is a list of old and new names, or nothing to spread. */
+export function captureRenames(value: unknown): {renames?: Renames} {
+  if (value === undefined) return {};
+  if (!Array.isArray(value) || value.some(pair => !Array.isArray(pair) || pair.length !== 2 || pair.some(name => typeof name !== 'string')) ||
+      new Set(value.map(([from]) => from)).size !== value.length) throw new TypeError('Invalid renames.');
+  return {renames: Object.freeze(value.map(([from, to]) => Object.freeze([from, to] as const)))};
+}
 const pointer = (name: string): string => `/${name.replace(/~/g, '~0').replace(/\//g, '~1')}`;
 export function isFixedInputEditor(definition: EditorDefinition): definition is FixedInputEditorDefinition<unknown> {
   return (definition as Partial<FixedInputEditorDefinition<unknown>>).saveContract === 'prepared-fixed-v1';
@@ -185,7 +192,7 @@ export function captureFixedPreparedSave<C = null>(definition: FixedInputEditorD
   for (let i = 0; i < value.changes.length; i++) {
     const change = value.changes[i];
     if (!isJsonRecord(change) || typeof change.argument !== 'string' || !isLiteral(change.value)) throw new TypeError('Invalid fixed change.');
-    changes.push(Object.freeze({argument: change.argument, value: change.value}));
+    changes.push(Object.freeze({argument: change.argument, value: change.value, ...captureRenames(change.renames)}));
   }
   freeze(value.context);
   return Object.freeze({kind: 'ready', changes: Object.freeze(changes), context: value.context as unknown as SchemaValidationContext<C>});
@@ -489,7 +496,7 @@ export function createFixedInputEditor<C = null>(options: FixedInputEditorOption
           candidates.set(argument, raw);
           Object.defineProperty(finalArguments, argument, {value: {kind: 'literal', value: raw}, enumerable: true, configurable: true});
           const slot = snapshot.arguments[argument];
-          if (slot?.kind === 'literal' && !Object.is(raw, slot.value)) changes.push(Object.freeze({argument, value: raw}));
+          if (slot?.kind === 'literal' && !Object.is(raw, slot.value)) changes.push(Object.freeze({argument, value: raw, ...captureRenames(entry.renames)}));
         } catch {issues.push(diagnostic('fixed-input-invalid', argument));}
       }
       issues.push(...validateFixedBranchChanges(declaration, snapshot, changes));

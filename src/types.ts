@@ -37,9 +37,14 @@ export interface BlockSnapshot extends BlockReference {
   readonly contextArguments?: Readonly<Record<string, ArgumentSlot>>;
 }
 
+/** Old and new names. Each old name occurs once; names may be exchanged. */
+export type Renames = readonly (readonly [from: string, to: string])[];
+
 export interface LiteralArgumentChange {
   readonly argument: string;
   readonly value: LiteralValue;
+  /** For a JSON Schema edited where names are followed: the properties that were renamed. Absent when unknown. */
+  readonly renames?: Renames;
 }
 
 export interface CommitRequest {

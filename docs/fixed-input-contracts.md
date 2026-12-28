@@ -63,6 +63,7 @@ commit直前にproject/target、親・shadow・field・VM、読取依存、登�
 - `store.read(blockInfo)`は、宣言した全引数のliteralを返す。値が無いブロックでは`null`を返し、フォームを開かない。
 - `store.write(blockInfo, values)`は、新しい`blockInfo`と、それぞれの入力に入れるshadowブロック（`input`・`opcode`・`blockInfo`）を返す。
 - `store.write`が`follow(opcode, blockInfo)`も返すと、下の台本にある、入力を持たない動的ブロックのそれぞれについて呼ぶ。返した`blockInfo`でそのブロックを作り直し、`null`ならそのまま残す。
+- `store.write`の第3引数`renames`は、「表」で編集した引数ごとに、プロパティの古い名前と新しい名前の組を持つ。改名が無ければ空の配列になる。「基本」や「詳細」で編集して対応が分からないときは、その引数の項目が無い。
 - 対象は、台本の先頭にあるブロックだけとする。Blocklyの表示とVMの`blockInfo`が違う間は、開かない。
 - Blocklyは動的ブロックの形を一度しか受け取らないので、保存するとブロックを作り直す。ID、位置、下につないだ台本、コメントと、内容が変わらないshadowはそのまま残る。利用者が差し込んだブロックは、ワークスペースに残す。
 - 見えないワークスペースで先に作ってみて、作れなければ何も変えずに保存を失敗させる。保存全体を、1回のundo・redoで戻し、やり直せる。
