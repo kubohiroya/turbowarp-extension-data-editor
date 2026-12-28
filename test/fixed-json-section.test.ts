@@ -74,3 +74,27 @@ test('listNames and basic are refused on controls that are not json', () => {
   assert.throws(() => createFixedInputEditor({...base, bindings: [binding('X', {kind: 'text'}, {type: 'string'}, {listNames: () => []})]}));
   assert.throws(() => createFixedInputEditor({...base, bindings: [binding('X', {kind: 'text', basic: 'json-schema'})]}));
 });
+
+test('every button of the basic form shows what it does without an icon font', async t => {
+  const f = await domFixture(t, 'common-only',
+    seed('{"type":"object","properties":{"a":{"type":"number"},"b":{"type":"string"}},"required":["a","b"]}'), {options: options()});
+  const panel = f.container.querySelector('.block-editor-fixed-json [role="tabpanel"]');
+  const blank = [...panel.querySelectorAll('button')].filter(button => !button.textContent.trim());
+  assert.deepEqual(blank.map(button => button.className), []);
+  assert.equal(panel.querySelector('.glyphicon'), null);
+  const click = async button => {assert.ok(button);await act(async () => Simulate.click(button));};
+  const schema = () => f.session.getDraft().inputs.SCHEMA.value;
+
+  await click(panel.querySelector('button[aria-label="Move item down"]'));
+  assert.deepEqual(schema().required, ['b', 'a']);
+
+  const item = [...panel.querySelectorAll('[data-block-editor-item]')].find(node => node.querySelector('input')?.value === 'b' &&
+    node.querySelector('[data-block-editor-item-actions]'));
+  await click(item.querySelector('button[aria-label="Item menu"]'));
+  await click(item.querySelector('[role="menuitem"]'));
+  assert.deepEqual(schema().required, ['a']);
+
+  const count = Object.keys(schema().properties).length;
+  await click(panel.querySelector('.object-property-expand button, button.object-property-expand'));
+  assert.equal(Object.keys(schema().properties).length, count + 1);
+});

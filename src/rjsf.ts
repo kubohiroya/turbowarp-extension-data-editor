@@ -58,6 +58,20 @@ const Description = compactDescriptionTemplate(defaultTemplates.DescriptionField
 const ArrayTitle = compactArrayTitleTemplate(defaultTemplates.ArrayFieldTitleTemplate);
 const ArrayBody = compactArrayTemplate(defaultTemplates.ArrayFieldTemplate);
 const Checkbox = compactCheckboxWidget(moduleExports(RjsfCore).getDefaultRegistry().widgets.CheckboxWidget!);
+/** RJSF's own buttons draw their labels with an icon font that hosts do not load, so every form uses these. */
+const formParts = {
+  widgets: {CheckboxWidget: Checkbox},
+  templates: {
+    ArrayFieldItemTemplate: ArrayItem,
+    ArrayFieldTitleTemplate: ArrayTitle,
+    ArrayFieldTemplate: ArrayBody,
+    ObjectFieldTemplate: ObjectItems,
+    WrapIfAdditionalTemplate: AdditionalItem,
+    FieldTemplate: ValueField,
+    DescriptionFieldTemplate: Description,
+    ButtonTemplates: {AddButton: AddItemButton, RemoveButton: ItemMenu}
+  }
+};
 let nextViewId = 0;
 
 /** The basic form of a fixed `json` control: a simple JSON Schema written through a form. */
@@ -68,6 +82,7 @@ const renderBasicJsonSchemaForm: FixedJsonFormRenderer = ({label, data, disabled
   return React.createElement(Form, {
     schema: cloneJson(basicJsonSchemaAuthoringSchema as JsonObject) as RJSFSchema,
     validator: basicSchemaValidator,
+    ...formParts,
     formData: cloneJson(data),
     idPrefix: `block-editor-json-${label.replace(/[^A-Za-z0-9_-]/g, '_')}`,
     experimental_defaultFormStateBehavior: {emptyObjectFields: 'skipDefaults' as const,
@@ -338,17 +353,7 @@ function createSchemaEditorImpl(options: SchemaEditorOptions, bundle?: {
         const state = context.getState();
         const props = {
           schema, uiSchema, validator, idPrefix,
-          widgets: {CheckboxWidget: Checkbox},
-          templates: {
-            ArrayFieldItemTemplate: ArrayItem,
-            ArrayFieldTitleTemplate: ArrayTitle,
-            ArrayFieldTemplate: ArrayBody,
-            ObjectFieldTemplate: ObjectItems,
-            WrapIfAdditionalTemplate: AdditionalItem,
-            FieldTemplate: ValueField,
-            DescriptionFieldTemplate: Description,
-            ButtonTemplates: {AddButton: AddItemButton, RemoveButton: ItemMenu}
-          },
+          ...formParts,
           formData: dataFor(context.getDraft()),
           // Defaults belong to read(), not subsequent renders or remounts.
           experimental_defaultFormStateBehavior: {
