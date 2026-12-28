@@ -13,7 +13,7 @@ import {isPreparedEditor} from './prepared-save.js';
 import {isFixedInputEditor, captureFixedInputEditorDefinition} from './fixed-input-editor.js';
 import {captureFixedInputDeclaration, captureFixedSnapshot} from './fixed-input-snapshot.js';
 import {supportsFixedInputEditing} from './fixed-input-types.js';
-import type {FixedInputDeclaration, FixedInputEditorDefinition, FixedInputStore} from './fixed-input-types.js';
+import type {FixedBlockSnapshot, FixedInputDeclaration, FixedInputEditorDefinition, FixedInputStore} from './fixed-input-types.js';
 
 export class EditorRegistry {
   #previews = new Map<string, BlockPreviewDefinition>();
@@ -137,6 +137,16 @@ export class EditorRegistry {
   resolveStore(opcode: string): FixedInputStore | undefined {
     const entry = this.#opcodes.get(opcode);
     return entry && isFixedInputEditor(entry) ? entry.store : undefined;
+  }
+
+  /** The owner's short name for this block. A name that cannot be read never stops the dialog from opening. */
+  readFixedName(snapshot: FixedBlockSnapshot): string | undefined {
+    const entry = this.#opcodes.get(snapshot.opcode);
+    if (!entry || !isFixedInputEditor(entry) || !entry.blockName) return undefined;
+    try {
+      const name: unknown = entry.blockName(captureFixedSnapshot(snapshot));
+      return typeof name === 'string' ? name.replace(/\s+/g, ' ').trim() || undefined : undefined;
+    } catch {return undefined;}
   }
 
   open(reference: BlockReference, host: BlockEditorHost): EditorSession | undefined {

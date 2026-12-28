@@ -27,8 +27,8 @@ test('legacy aggregate errors remain fail-closed after fixed support is enabled'
   assert.equal(singles, 0);
 });
 
-function nativeBridge(t, {fixedInputs = true, descendants = false, reporter = false} = {}) {
-  const f = nativeFixture();
+function nativeBridge(t, {fixedInputs = true, descendants = false, reporter = false, blockName} = {}) {
+  const f = nativeFixture({blockName});
   const {B, block, workspace, dom} = f;
   B.Events.disable();
   const icon = new B.FieldImage('data:image/svg+xml,<svg/>', 40, 40, '');
@@ -79,6 +79,12 @@ test('native bridge includes readonly identifiers and excludes registered editor
   f.open();
   assert.equal(f.appearances()[f.block.id].name, 'first (ready)');
   assert.deepEqual(f.state(), before);
+});
+
+test('native bridge titles a fixed form with the name its owner gives', {skip: !nativeAvailable}, t => {
+  const f = nativeBridge(t, {blockName: snapshot => `text ${snapshot.arguments.TEXT.value}`});
+  f.open();
+  assert.equal(f.appearances()[f.block.id].name, 'text old');
 });
 
 test('native bridge target changes and registration removal discard fixed sessions', {skip: !nativeAvailable}, t => {

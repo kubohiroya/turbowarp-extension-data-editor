@@ -43,6 +43,11 @@ export interface FixedInputEditorOptions<C = null> {
   readonly validationContext: () => SchemaValidationContext<C>;
   /** Where the values are, when the block keeps them itself and not in fields. */
   readonly store?: FixedInputStore;
+  /**
+   * A short name for the block, for the dialog title. It is read once, when the dialog opens. Without
+   * it, or when it returns nothing, the title uses the block's own labels, which leave out the inputs.
+   */
+  readonly blockName?: (snapshot: FixedBlockSnapshot) => string | undefined;
 }
 function fixedDeclarationError(): never {throw new TypeError('Invalid fixed editor declaration.');}
 function plainDeclaration(value: unknown): void {
@@ -88,6 +93,11 @@ function captureStore(value: unknown): {store?: FixedInputStore} {
   if (typeof read !== 'function' || typeof write !== 'function') return fixedDeclarationError();
   return {store: Object.freeze({read: read as FixedInputStore['read'], write: write as FixedInputStore['write']})};
 }
+function captureBlockName(value: unknown): Pick<FixedInputEditorDefinition, 'blockName'> {
+  if (value === undefined) return {};
+  if (typeof value !== 'function') return fixedDeclarationError();
+  return {blockName: value as NonNullable<FixedInputEditorDefinition['blockName']>};
+}
 function captureOpcodes(value: unknown, extensionId: string): readonly string[] {
   const items = declarationJson(value);
   if (!Array.isArray(items) || !items.length || items.some(opcode => typeof opcode !== 'string' ||
@@ -123,6 +133,7 @@ export function captureFixedInputEditorDefinition<C = null>(value: FixedInputEdi
       (mount !== undefined && typeof mount !== 'function') ||
       (describeFixed !== undefined && typeof describeFixed !== 'function')) return fixedDeclarationError();
   return Object.freeze({apiVersion, extensionId, editorId, opcodes, saveContract, ...declaration, ...captureStore(ownData(value, 'store', true)),
+    ...captureBlockName(ownData(value, 'blockName', true)),
     read: read as EditorDefinition['read'], validate: validate as EditorDefinition['validate'], createPatch: createPatch as EditorDefinition['createPatch'],
     readFixed: readFixed as FixedInputEditorDefinition<C>['readFixed'], prepareFixedSave: prepareFixedSave as FixedInputEditorDefinition<C>['prepareFixedSave'],
     ...(describeFixed === undefined ? {} : {describeFixed: describeFixed as NonNullable<FixedInputEditorDefinition<C>['describeFixed']>}),
@@ -429,6 +440,7 @@ export function createFixedInputEditor<C = null>(options: FixedInputEditorOption
   };
   return Object.freeze({
     apiVersion, extensionId, editorId, opcodes, ...declaration, ...captureStore(ownData(options, 'store', true)),
+    ...captureBlockName(ownData(options, 'blockName', true)),
     saveContract: 'prepared-fixed-v1' as const,
     read: () => {throw new TypeError('Fixed editors require a compatible host.');},
     validate: () => [diagnostic('fixed-host-required')],

@@ -69,6 +69,12 @@ commit直前にproject/target、親・shadow・field・VM、読取依存、登�
 
 アイコンからフォームを開くには、ほかのブロックと同じく、ブロックの先頭が画像のfieldでなければならない。動的ブロックには拡張のアイコンが付かないので、`blockInfo`の`text`の先頭に`IMAGE`型の引数を置く。
 
+## フォームの題名
+
+フォームの題名は、既定ではブロック自身のラベルから作る。編集対象の引数の値は含めないので、引数の多いブロックでは長くなり、どのブロックか分からないことがある。
+
+`FixedInputEditorOptions.blockName(snapshot)`で、題名に使う短い名前を返せる（例: `関数 subtract`）。フォームを開くときに一度だけ呼ぶ。省略したとき、文字列でないか空の値を返したとき、例外を投げたときは、既定の題名を使う。値は`snapshot.arguments`から読み、`reporter`の場合は評価しない。
+
 ## S3-3の有限policyとUI
 
 `FixedInputEditorOptions.branchPolicies`はselector・normalize（trim/lowercase）・有限case（保存value/alias、activeDependents、selector変更時のreadonly literal/nonempty要件）をownerが宣言する。caseのbinding overrideで固定Schema/read/encode/owner検査とcontrolを選ぶ。各Schemaは登録時にcompileし、実行時のreporter値やSchema生成providerは追加しない。common本体に特定拡張のproperty名・triggerを内蔵しない。
