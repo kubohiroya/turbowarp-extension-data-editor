@@ -44,3 +44,21 @@ test('legacy descriptors never advertise a fixed declaration', () => {
   assert.equal(registry.resolveFixed('owner_fixed'), undefined);
   assert.equal(registry.resolveFixed('missing'), undefined);
 });
+
+test('the owner can name a block for the dialog title, and a failure falls back to its labels', () => {
+  const snapshot = {targetId: 't', blockId: 'b', opcode: 'owner_fixed', revision: '1', arguments: {
+    VALUE: {kind: 'literal', value: 'subtract'}, CONDITION: {kind: 'reporter'}},
+  fixedContext: {contractId: 'owner.fixed', contractRevision: '1', generation: '1', readOnlyArguments: ['CONDITION'], dependencies: [],
+    inputs: {VALUE: {role: 'editable', source: 'shadow', identity: 'v', field: {blockId: 'v', name: 'TEXT', type: 'text'}},
+      CONDITION: {role: 'readonly', source: 'reporter', identity: 'c'}}}};
+  for (const [blockName, expected] of [
+    [given => `function\n ${given.arguments.VALUE.value} `, 'function subtract'],
+    [() => ' ', undefined], [() => 1, undefined], [() => {throw new Error('no name');}, undefined], [undefined, undefined]
+  ]) {
+    const registry = new EditorRegistry();
+    registry.registerFixed({...definition(), ...(blockName ? {blockName} : {})});
+    assert.equal(registry.readFixedName(snapshot), expected);
+    assert.equal(registry.readFixedName({...snapshot, opcode: 'missing'}), undefined);
+  }
+  assert.throws(() => new EditorRegistry().registerFixed({...definition(), blockName: 'function'}), TypeError);
+});

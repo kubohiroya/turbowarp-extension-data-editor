@@ -126,6 +126,8 @@ export interface FixedInputStore {
 export interface FixedInputEditorDefinition<C = null> extends EditorDefinition, FixedInputDeclaration {
   readonly saveContract: 'prepared-fixed-v1';
   readonly store?: FixedInputStore;
+  /** See `FixedInputEditorOptions.blockName`. */
+  readonly blockName?: (snapshot: FixedBlockSnapshot) => string | undefined;
   readFixed(snapshot: FixedBlockSnapshot): JsonObject;
   prepareFixedSave(draft: JsonObject, snapshot: FixedBlockSnapshot): FixedPreparedSave<C>;
   describeFixed?(draft: JsonObject, snapshot: FixedBlockSnapshot): FixedInputViewDescription;

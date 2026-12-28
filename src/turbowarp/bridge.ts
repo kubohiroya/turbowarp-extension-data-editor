@@ -110,6 +110,10 @@ const createBlockEditorBridge = ({ScratchBlocks: nativeBlocks, workspace: native
                 const appearances: Record<string, TurboWarpNodeAppearance> = Object.create(null);
                 const rootAppearance = readBlockEditorAppearance(block, ScratchBlocks,
                     service.registry.resolve(block.type)?.editableArguments);
+                if (openingFixedDeclaration && openingSnapshot && 'fixedContext' in openingSnapshot) {
+                    const name = service.registry.readFixedName?.(openingSnapshot as FixedBlockSnapshot);
+                    if (name) rootAppearance.name = name;
+                }
                 appearances[reference.blockId] = rootAppearance;
                 labels[reference.blockId] = rootAppearance.name || block.type;
                 if ('getNodes' in session) {
