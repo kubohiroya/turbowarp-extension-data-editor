@@ -68,6 +68,24 @@ export const basicJsonSchemaAuthoringSchema: SchemaJsonObject = {
   $defs: {property: propertySchema, item: itemSchema}
 };
 
+/** By property name. JSON Schema keywords without an English title show their own name in English. */
+const JAPANESE_TITLES: Readonly<Record<string, string>> = {
+  type: '型', description: '説明', properties: 'プロパティ', required: '必須のプロパティ',
+  additionalProperties: '宣言していないプロパティを許可する', enum: '許可する値',
+  minimum: '最小値', maximum: '最大値', minLength: '最小の文字数', maxLength: '最大の文字数',
+  minItems: '最小の項目数', maxItems: '最大の項目数'
+};
+
+/** The same schema with Japanese titles. Only titles differ, so it accepts exactly the same values. */
+export function withJapaneseTitles(schema: SchemaJsonObject): SchemaJsonObject {
+  const titled = (node: SchemaJsonObject): SchemaJsonObject => !node.properties ? node : {...node,
+    properties: Object.fromEntries(Object.entries(node.properties as SchemaJsonObject).map(([name, child]) =>
+      [name, Object.hasOwn(JAPANESE_TITLES, name) ? {...child as SchemaJsonObject, title: JAPANESE_TITLES[name]!} : child]))};
+  const defs = schema.$defs as {readonly property: SchemaJsonObject; readonly item: SchemaJsonObject};
+  return {...titled(schema), title: 'オブジェクトの Schema',
+    $defs: {property: titled(defs.property), item: {...titled(defs.item), title: '各項目'}}};
+}
+
 const source = {repository: 'https://github.com/kubohiroya/turbowarp-extension-data-editor',
   path: 'src/json-schema-authoring.ts', symbol: 'basicJsonSchemaAuthoringSchema'} as const;
 export const basicJsonSchemaAuthoringBundle: SchemaBundle = Object.freeze<SchemaBundle>({

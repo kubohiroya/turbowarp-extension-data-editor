@@ -8,7 +8,8 @@ import {createSourceEditor} from './source-editor.js';
 import {createFixedInputEditor} from './fixed-input-editor.js';
 import {captureFixedInputMessages, resolveFixedInputMessages, mountFixedInputView} from './fixed-input-view.js';
 import type {FixedInputMessageSource, FixedJsonFormRenderer} from './fixed-input-view.js';
-import {basicJsonSchemaAuthoringSchema} from './json-schema-authoring.js';
+import {basicJsonSchemaAuthoringSchema, withJapaneseTitles} from './json-schema-authoring.js';
+import {showsJapanese} from './language.js';
 export type {FixedInputViewMessages, FixedInputMessageSource} from './fixed-input-view.js';
 import type {FixedInputEditorOptions} from './fixed-input-editor.js';
 export {createFixedInputEditor} from './fixed-input-editor.js';
@@ -76,15 +77,16 @@ let nextViewId = 0;
 
 /** The basic form of a fixed `json` control: a simple JSON Schema written through a form. */
 let basicSchemaValidator: ReturnType<typeof customizeValidator> | undefined;
-const renderBasicJsonSchemaForm: FixedJsonFormRenderer = ({label, data, disabled, onChange}) => {
+const renderBasicJsonSchemaForm: FixedJsonFormRenderer = ({argument, data, disabled, onChange}) => {
   basicSchemaValidator ??= customizeValidator<unknown>({AjvClass: Ajv2020,
     ajvOptionsOverrides: {allErrors: true, coerceTypes: false, useDefaults: false, removeAdditional: false}});
   return React.createElement(Form, {
-    schema: cloneJson(basicJsonSchemaAuthoringSchema as JsonObject) as RJSFSchema,
+    schema: cloneJson((showsJapanese() ? withJapaneseTitles(basicJsonSchemaAuthoringSchema)
+      : basicJsonSchemaAuthoringSchema) as JsonObject) as RJSFSchema,
     validator: basicSchemaValidator,
     ...formParts,
     formData: cloneJson(data),
-    idPrefix: `block-editor-json-${label.replace(/[^A-Za-z0-9_-]/g, '_')}`,
+    idPrefix: `block-editor-json-${argument.replace(/[^A-Za-z0-9_-]/g, '_')}`,
     experimental_defaultFormStateBehavior: {emptyObjectFields: 'skipDefaults' as const,
       arrayMinItems: {populate: 'never' as const}, constAsDefaults: 'never' as const},
     tagName: 'div' as const, liveValidate: true, showErrorList: false as const, disabled,

@@ -14,6 +14,8 @@ export interface FixedInputViewMessages {
   readonly inactiveDraft: string;
   readonly ready: string;
   readonly needsAttention: string;
+  /** Follows the input's label in the accessible name of its tabs. */
+  readonly modes: string;
   readonly modeName: string;
   readonly modeBasic: string;
   readonly modeExpert: string;
@@ -25,6 +27,8 @@ export interface FixedInputViewMessages {
 
 /** Renders the basic form of a `json` control. Supplied by the entry that bundles the form library. */
 export type FixedJsonFormRenderer = (props: {
+  /** The argument, for element ids; the label can be in any language. */
+  readonly argument: string;
   readonly label: string;
   readonly data: JsonValue;
   readonly disabled: boolean;
@@ -37,7 +41,7 @@ const defaultMessages: FixedInputViewMessages = Object.freeze({
   unverified: 'The expression is retained without evaluation. Its runtime validity has not been checked.',
   currentValue: 'Current value', colorPicker: 'color picker', invalidValue: 'Check this value before saving.',
   inactiveDraft: 'Hidden edits are retained in this dialog and will not be saved while hidden.',
-  ready: 'Ready', needsAttention: 'Needs attention', modeName: 'Name', modeBasic: 'Basic', modeExpert: 'Expert',
+  ready: 'Ready', needsAttention: 'Needs attention', modes: 'mode', modeName: 'Name', modeBasic: 'Basic', modeExpert: 'Expert',
   basicUnfit: 'This value uses features the basic form cannot show. It is shown read-only; edit it in Expert.',
   startBasic: 'Start a basic schema', invalidJson: 'This is not valid JSON yet.', noNames: 'No names are defined.'
 });
@@ -128,12 +132,12 @@ function JsonSection({argument, input, entry, value, label, disabled, invalid, u
       </select>;
   } else if (mode === 'basic' && renderForm) {
     if (input.basicFits === true) {
-      body = renderForm({label, data: value ?? EMPTY_BASIC_SCHEMA, disabled, onChange: data => update(argument, data)});
+      body = renderForm({argument, label, data: value ?? EMPTY_BASIC_SCHEMA, disabled, onChange: data => update(argument, data)});
     } else if (empty || typeof value === 'string') {
       body = <button type="button" disabled={disabled} onClick={() => update(argument, EMPTY_BASIC_SCHEMA)}>{messages.startBasic}</button>;
     } else {
       body = <><p className="block-editor-fixed-json-unfit" role="note">{messages.basicUnfit}</p>
-        {renderForm({label, data: value ?? null, disabled: true, onChange: () => undefined})}</>;
+        {renderForm({argument, label, data: value ?? null, disabled: true, onChange: () => undefined})}</>;
     }
   } else {
     body = <><textarea aria-label={label} spellCheck={false} value={text} disabled={disabled} rows={8}
@@ -151,7 +155,7 @@ function JsonSection({argument, input, entry, value, label, disabled, invalid, u
         role="img" aria-label={invalid ? messages.needsAttention : messages.ready}>{invalid ? '\u26A0' : '\u2611'}</span>
       {' '}{label}
     </summary>
-    {modes.length > 1 && <div role="tablist" aria-label={`${label} mode`} className="block-editor-fixed-json-modes">
+    {modes.length > 1 && <div role="tablist" aria-label={`${label} ${messages.modes}`} className="block-editor-fixed-json-modes">
       {modes.map(item => <button key={item} type="button" role="tab" aria-selected={mode === item}
         disabled={disabled && mode !== item} onClick={() => setMode(item)}>
         {item === 'name' ? messages.modeName : item === 'basic' ? messages.modeBasic : messages.modeExpert}</button>)}
