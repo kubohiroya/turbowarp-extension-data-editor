@@ -1,5 +1,5 @@
 import type {
-  BlockEditorHost, BlockReference, BlockSnapshot, EditorDefinition, JsonObject, JsonValue, LiteralArgumentChange, LiteralValue,
+  BlockEditorHost, BlockReference, BlockSnapshot, EditorDefinition, JsonObject, JsonValue, LiteralArgumentChange, LiteralValue, Renames,
   ValidationIssue
 } from './types.js';
 import type {SchemaJsonValue, SchemaValidationContext} from './schema-types.js';
@@ -93,7 +93,7 @@ export interface FixedBlockSnapshot extends BlockSnapshot {
 
 /** The form projection never replaces the raw literals retained in the snapshot. */
 export type FixedInputDraftEntry =
-  | {readonly value: JsonValue; readonly changed: boolean; readonly buffer?: string; readonly repair?: true}
+  | {readonly value: JsonValue; readonly changed: boolean; readonly buffer?: string; readonly repair?: true; readonly renames?: JsonValue}
   | {readonly readOnly: true};
 
 export interface FixedInputDraft extends JsonObject {
@@ -111,8 +111,11 @@ export type FixedPreparedSave<C = null> =
 export interface FixedInputStore {
   /** Every declared argument's value, or null when the block has none. */
   read(blockInfo: JsonObject): Record<string, LiteralValue> | null;
-  /** The `blockInfo` for these values, and the shadow for each input that has one. */
-  write(blockInfo: JsonObject, values: Readonly<Record<string, LiteralValue>>): {
+  /**
+   * The `blockInfo` for these values, and the shadow for each input that has one. `renames` has an entry for
+   * each changed argument whose properties were followed through the edit; an empty one means none was renamed.
+   */
+  write(blockInfo: JsonObject, values: Readonly<Record<string, LiteralValue>>, renames?: Readonly<Record<string, Renames>>): {
     readonly blockInfo: JsonObject;
     readonly shadows: readonly {readonly input: string; readonly opcode: string; readonly blockInfo: JsonObject}[];
     /**

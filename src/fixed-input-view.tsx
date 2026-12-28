@@ -3,7 +3,7 @@ import * as ReactDOM from 'react-dom';
 import {parseFixedNumberInput} from './fixed-input-schema.js';
 import type {FixedInputViewDescription} from './fixed-input-types.js';
 import {fitsSchemaTable, isSchemaTableDraft, SchemaTable} from './schema-table-view.js';
-import type {EditorViewContext, JsonObject, JsonValue, ValidationIssue} from './types.js';
+import type {EditorViewContext, JsonObject, JsonValue, Renames, ValidationIssue} from './types.js';
 
 export interface FixedInputViewMessages {
   readonly reset: string;
@@ -131,7 +131,7 @@ function initialMode(input: FixedInputViewDescription['inputs'][string], value: 
 function JsonSection({argument, input, entry, value, label, disabled, invalid, update, messages, renderForm}: {
   argument: string; input: FixedInputViewDescription['inputs'][string]; entry: JsonObject; value: JsonValue | undefined;
   label: string; disabled: boolean; invalid: boolean; messages: FixedInputViewMessages;
-  update: (argument: string, value: JsonValue, buffer?: string) => void; renderForm?: FixedJsonFormRenderer;
+  update: (argument: string, value: JsonValue, buffer?: string, renames?: Renames) => void; renderForm?: FixedJsonFormRenderer;
 }): React.ReactElement {
   const modes: JsonMode[] = [...(input.names !== undefined ? ['name' as const] : []),
     ...(input.basic !== undefined ? ['table' as const] : []),
@@ -158,7 +158,8 @@ function JsonSection({argument, input, entry, value, label, disabled, invalid, u
   } else if (mode === 'table') {
     if (empty || (input.basicFits === true && fitsSchemaTable(value))) {
       body = <SchemaTable label={label} schema={record(value) ? value : EMPTY_BASIC_SCHEMA} buffer={buffer} disabled={disabled}
-        messages={messages} onChange={(schema, draft) => update(argument, draft === undefined ? schema : value ?? null, draft)} />;
+        renames={entry.changed === true ? entry.renames as unknown as Renames | undefined : []} messages={messages}
+        onChange={(schema, draft, renames) => update(argument, draft === undefined ? schema : value ?? null, draft, renames)} />;
     } else if (typeof value === 'string') {
       body = <button type="button" disabled={disabled} onClick={() => update(argument, EMPTY_BASIC_SCHEMA)}>{messages.startTable}</button>;
     } else body = <p className="block-editor-fixed-json-unfit" role="note">{messages.tableUnfit}</p>;
@@ -216,7 +217,7 @@ function FixedInputView({context, messages, renderForm}: {context: EditorViewCon
   const description = describe(context);
   const draft = context.getDraft();
   const inputs = record(draft.inputs) ? draft.inputs : {};
-  const update = (argument: string, value: JsonValue, buffer?: string): void => {
+  const update = (argument: string, value: JsonValue, buffer?: string, renames?: Renames): void => {
     if (context.getState().status !== 'editing') return;
     const latest = describe(context).inputs[argument];
     if (!latest || latest.state !== 'editable') return;
@@ -225,6 +226,7 @@ function FixedInputView({context, messages, renderForm}: {context: EditorViewCon
     const previous = next.inputs[argument];
     const entry: JsonObject = {value, changed: true};
     if (buffer !== undefined) entry.buffer = buffer;
+    if (renames !== undefined) entry.renames = renames.map(pair => [...pair]);
     if (record(previous) && (previous.readOnly === true || previous.repair === true)) entry.repair = true;
     Object.defineProperty(next.inputs, argument, {value: entry, enumerable: true, configurable: true, writable: true});
     context.setDraft(next);

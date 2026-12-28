@@ -2,7 +2,7 @@ import {captureReference, captureSnapshot, cloneJson, isLiteral, sameSnapshot} f
 import {BlockEditorConflictError} from './types.js';
 import {EditorView} from './view.js';
 import {isPreparedEditor, capturePreparedSave} from './prepared-save.js';
-import {isFixedInputEditor, captureFixedPreparedSave} from './fixed-input-editor.js';
+import {captureRenames, isFixedInputEditor, captureFixedPreparedSave} from './fixed-input-editor.js';
 import {captureFixedSnapshot, sameFixedSnapshot} from './fixed-input-snapshot.js';
 import {supportsFixedInputEditing} from './fixed-input-types.js';
 import {snapshotJson, isJsonRecord} from './schema-json.js';
@@ -318,7 +318,7 @@ export class EditorSession implements EditorViewContext {
         const metadata = (this.#snapshot as FixedBlockSnapshot).fixedContext.inputs[change.argument];
         if (!metadata || metadata.role !== 'editable' || (metadata.source !== 'field' && metadata.source !== 'shadow')) throw new TypeError('Fixed patches require editable literal fields.');
         if (!Object.is(slot.value, change.value)) {
-          changes.push(Object.freeze({argument: change.argument, value: change.value}));
+          changes.push(Object.freeze({argument: change.argument, value: change.value, ...captureRenames(change.renames)}));
         }
       } else if (slot.value !== change.value) changes.push(Object.freeze({...change}));
     }

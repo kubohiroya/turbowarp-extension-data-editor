@@ -2,11 +2,13 @@ import * as React from 'react';
 import {basicKeywordTitle, BASIC_PROPERTY_TYPES} from './json-schema-authoring.js';
 import {showsJapanese} from './language.js';
 import type {FixedInputViewMessages} from './fixed-input-view.js';
-import type {JsonObject, JsonValue} from './types.js';
+import type {JsonObject, JsonValue, Renames} from './types.js';
 
 /** One property of an object schema. `rule` keeps every keyword, including those the table does not show. */
 interface Row {
   readonly name: string;
+  /** The name before the edit; a new row has none. */
+  readonly was?: string;
   readonly rule: JsonObject;
   readonly required: boolean;
   /** The position in `required`, so an edit elsewhere does not reorder it. */
@@ -30,12 +32,14 @@ export function fitsSchemaTable(value: JsonValue | undefined): boolean {
 
 export const isSchemaTableDraft = (buffer: string | undefined): boolean => buffer?.startsWith(DRAFT) === true;
 
-function readRows(schema: JsonObject, buffer: string | undefined): readonly Row[] {
+function readRows(schema: JsonObject, buffer: string | undefined, renames: Renames = []): readonly Row[] {
   if (buffer !== undefined && isSchemaTableDraft(buffer)) return JSON.parse(buffer.slice(DRAFT.length)) as Row[];
   const required = requiredOf(schema);
   return Object.entries(propertiesOf(schema)).map(([name, rule]) => {
     const order = required.indexOf(name);
-    return {name, rule: rule as JsonObject, required: order >= 0, ...(order >= 0 ? {order} : {})};
+    // A name that is free again after a rename belongs to a new row.
+    const was = renames.find(([, to]) => to === name)?.[0] ?? (renames.some(([from]) => from === name) ? undefined : name);
+    return {name, ...(was === undefined ? {} : {was}), rule: rule as JsonObject, required: order >= 0, ...(order >= 0 ? {order} : {})};
   });
 }
 
@@ -57,15 +61,17 @@ function withType(row: Row, type: string): Row {
 let nextTableId = 0;
 
 /** Edits the properties of an object schema as rows of name, type and required. */
-export function SchemaTable({label, schema, buffer, disabled, messages, onChange}: {
+export function SchemaTable({label, schema, buffer, renames, disabled, messages, onChange}: {
   label: string; schema: JsonObject; buffer: string | undefined; disabled: boolean; messages: FixedInputViewMessages;
   /** `draft` is set while the rows cannot be saved; the schema then stays as it was. */
-  onChange: (schema: JsonObject, draft?: string) => void;
+  onChange: (schema: JsonObject, draft: string | undefined, renames: Renames | undefined) => void;
+  /** What was renamed so far, or undefined when an edit elsewhere lost track of it. */
+  renames: Renames | undefined;
 }): React.ReactElement {
   const source = isSchemaTableDraft(buffer) ? buffer! : JSON.stringify(schema);
   // An object puts number-like names first, so the rows keep their own order while they are edited.
-  const [state, setState] = React.useState(() => ({source, rows: readRows(schema, buffer)}));
-  const rows = state.source === source ? state.rows : readRows(schema, buffer);
+  const [state, setState] = React.useState(() => ({source, rows: readRows(schema, buffer, renames)}));
+  const rows = state.source === source ? state.rows : readRows(schema, buffer, renames);
   const body = React.useRef<HTMLTableSectionElement>(null);
   const added = React.useRef(false);
   React.useEffect(() => {
@@ -79,7 +85,7 @@ export function SchemaTable({label, schema, buffer, disabled, messages, onChange
     const draft = next.some(row => errorOf(row, next)) ? DRAFT + JSON.stringify(next) : undefined;
     const written = draft === undefined ? writeRows(schema, next) : schema;
     setState({source: draft ?? JSON.stringify(written), rows: next});
-    onChange(written, draft);
+    onChange(written, draft, renames && next.flatMap(({was, name}) => was === undefined || was === name ? [] : [[was, name] as const]));
   };
   const replace = (index: number, row: Row): void => change(rows.map((old, at) => at === index ? row : old));
   const [nameId] = React.useState(() => `block-editor-schema-table-${++nextTableId}`);
