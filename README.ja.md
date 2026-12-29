@@ -98,6 +98,9 @@ GUIにはライフサイクル・Modal/翻訳/テーマの接続を残します�
 `styles` には、bundler が `/react/styles.css` から読み込んだダイアログの stylesheet を渡し、`/plus.css` は
 global の stylesheet としてページに加えます。class 名は `plusBlockEditorClassNames` です。host は結線だけを行います。
 
+標準フォームの Schema のエラー文は、host の表示言語に従います。日本語では「「速さ」は10以下にしてください」のように、
+項目名を付けて表示します。対応する文がない種類のエラーは、検証ライブラリの英語のまま表示します。
+
 ## 子孫をまとめる階層セッション
 
 [共通基盤 #2](https://github.com/kubohiroya/turbowarp-extension-data-editor/issues/2) の追加 API として、
@@ -140,7 +143,7 @@ Editor には実 GUI モーダル、VM ごとのサービス共有、固定入�
 初回の実験版は `@kubohiroya/turbowarp-extension-data-editor@0.1.0` です。固定SchemaのSource/Form編集は `0.2.0`、既定OFFの固定入力契約・標準field transaction・固定フォームとGUI接続は `0.2.1` で追加しました。配布版 `0.2.2` は、編集見出しのブロック名・アイコン、項目の削除メニュー・追加ボタン、key-valueの2行表示を含みます。
 
 ```sh
-npm install --save-exact @kubohiroya/turbowarp-extension-data-editor@0.13.6
+npm install --save-exact @kubohiroya/turbowarp-extension-data-editor@0.13.7
 ```
 
 配布物・改名時の互換性・公開手順は[パッケージ配布](docs/package-distribution.md)を参照してください。

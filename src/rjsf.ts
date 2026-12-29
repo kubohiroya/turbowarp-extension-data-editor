@@ -10,6 +10,7 @@ import {captureFixedInputMessages, resolveFixedInputMessages, mountFixedInputVie
 import type {FixedInputMessageSource, FixedJsonFormRenderer} from './fixed-input-view.js';
 import {basicJsonSchemaAuthoringSchema, withJapaneseTitles} from './json-schema-authoring.js';
 import {showsJapanese} from './language.js';
+import {localizeErrors, localizeIssues} from './validation-messages.js';
 export type {FixedInputViewMessages, FixedInputMessageSource} from './fixed-input-view.js';
 import type {FixedInputEditorOptions} from './fixed-input-editor.js';
 export {createFixedInputEditor} from './fixed-input-editor.js';
@@ -89,7 +90,7 @@ const renderBasicJsonSchemaForm: FixedJsonFormRenderer = ({argument, data, disab
     idPrefix: `block-editor-json-${argument.replace(/[^A-Za-z0-9_-]/g, '_')}`,
     experimental_defaultFormStateBehavior: {emptyObjectFields: 'skipDefaults' as const,
       arrayMinItems: {populate: 'never' as const}, constAsDefaults: 'never' as const},
-    tagName: 'div' as const, liveValidate: true, showErrorList: false as const, disabled,
+    tagName: 'div' as const, liveValidate: true, transformErrors: localizeErrors, showErrorList: false as const, disabled,
     onChange: (event: IChangeEvent<unknown>) => {if (!disabled) onChange(cloneJson(event.formData as JsonValue));}
   } as FormProps<unknown>, React.createElement('span', {hidden: true}));
 };
@@ -156,7 +157,7 @@ export function createSchemaBundleEditor<C>(options: SchemaBundleEditorOptions<C
       const validation = validateSchemaInput(result.validator, data, {context, ...(ownerValidate !== undefined ? {ownerValidate} : {})});
       if (validation.kind === 'valid') return [];
       if (validation.kind === 'execution-error') return validation.diagnostics.map(d => ({message: `Validation could not complete: ${d.code}.`}));
-      return toValidationIssues(validation.diagnostics);
+      return localizeIssues(toValidationIssues(validation.diagnostics));
     };
     return createSchemaEditorImpl({apiVersion, extensionId, editorId, opcodes, argument, schema,
       ...(format === undefined ? {} : {format}), ...(uiSchema === undefined ? {} : {uiSchema}),
@@ -300,7 +301,7 @@ function createSchemaEditorImpl(options: SchemaEditorOptions, bundle?: {
     throw new TypeError(`Invalid or unsupported JSON Schema: ${compilation.validationError.message}`);
   }
   const issuesFor = bundle?.issuesFor ?? ((data: JsonValue): readonly ValidationIssue[] => {
-    const result = validator.validateFormData(data, schema, undefined, undefined, uiSchema);
+    const result = validator.validateFormData(data, schema, undefined, localizeErrors, uiSchema);
     return result.errors.map(error => ({
       message: error.stack || error.message || 'Invalid value.',
       ...(error.property === undefined ? {} : {path: error.property})
@@ -365,6 +366,7 @@ function createSchemaEditorImpl(options: SchemaEditorOptions, bundle?: {
           },
           tagName: 'div' as const,
           liveValidate: !bundle,
+          transformErrors: localizeErrors,
           ...(bundle ? {noValidate: true, extraErrors: fieldErrors(state.issues)} : {}),
           showErrorList: false as const,
           disabled: state.status !== 'editing',
