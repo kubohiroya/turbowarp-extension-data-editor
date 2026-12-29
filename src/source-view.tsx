@@ -223,7 +223,7 @@ function liveIssues<C>(draft: JsonObject, bindings: readonly CapturedBinding<C>[
     try {
       if (entry.invalidForm === true) {
         if (!commonLayout || !record(entry.invalidNumbers) || !Object.keys(entry.invalidNumbers).length) throw new TypeError();
-        for (const path of Object.keys((entry.invalidNumbers ?? {}) as JsonObject)) issues.push({message: 'Enter a valid JSON number.', path: pointer('', binding.argument) + path});
+        for (const path of Object.keys((entry.invalidNumbers ?? {}) as JsonObject)) issues.push({message: text('正しい数値を入力してください。', 'Enter a valid JSON number.'), path: pointer('', binding.argument) + path});
       }
       const doc = record(entry.creating)
         ? {...entry.creating, data: entry.data} as unknown as SourceDocument
@@ -232,11 +232,11 @@ function liveIssues<C>(draft: JsonObject, bindings: readonly CapturedBinding<C>[
       if (validator) {
         const result = validator.validate((entry.mode === 'form' ? entry.data : doc.data) as SchemaJsonValue);
         if (result.kind !== 'valid') {
-          if (commonLayout) for (const diagnostic of result.diagnostics) issues.push({message: 'Value does not satisfy the schema.', path: pointer('', binding.argument) + ('dataPath' in diagnostic ? diagnostic.dataPath : '')});
-          else issues.push({message: 'Value does not satisfy the schema.', path: `/${binding.argument}`});
+          if (commonLayout) for (const diagnostic of result.diagnostics) issues.push({message: text('値が決まりに合っていません。', 'Value does not satisfy the schema.'), path: pointer('', binding.argument) + ('dataPath' in diagnostic ? diagnostic.dataPath : '')});
+          else issues.push({message: text('値が決まりに合っていません。', 'Value does not satisfy the schema.'), path: `/${binding.argument}`});
         }
       }
-    } catch {issues.push({message: 'Repair the invalid source or form value.', path: `/${binding.argument}`});}
+    } catch {issues.push({message: text('ソースかフォームの正しくない値を直してください。', 'Repair the invalid source or form value.'), path: `/${binding.argument}`});}
   }
   return issues;
 }
@@ -279,7 +279,7 @@ function SourceView<C>({context, bindings, commonLayout}: {context: EditorViewCo
             : entry.mode === 'form' && document && Object.hasOwn(entry, 'data')
             ? patchDecodedSource(document, entry.data!, source => readSourceDocument(binding, source)) : entry.source as string;
           const next: JsonObject = {...entry, mode: 'source', source, invalidForm: false, invalidNumbers: {}};delete next.creating;update(binding.argument, next);
-        } catch {context.setValidationIssues([{message: 'This edit cannot preserve the source. Repair the Source explicitly.'}]);}
+        } catch {context.setValidationIssues([{message: text('この編集では、元のソースの書き方を保てません。ソースを直接直してください。', 'This edit cannot preserve the source. Repair the Source explicitly.')}]);}
       }}>Source</button>;
     const formButton = <button type="button" disabled={!variant} aria-pressed={entry.mode === 'form'} onClick={() => {
         if (document || entry.creating) update(binding.argument, {...entry, mode: 'form', data: Object.hasOwn(entry, 'data') ? entry.data! : document!.data as JsonValue});

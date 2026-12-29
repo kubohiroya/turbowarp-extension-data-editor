@@ -97,6 +97,9 @@ See the [TurboWarp adapter API (Japanese)](docs/turbowarp-adapter.md).
 from `/react/styles.css` as `styles`, and add `/plus.css` to the page as a global stylesheet; its
 class names are `plusBlockEditorClassNames`. A host only wires these up.
 
+Schema errors in the standard form follow the host's display language. Japanese forms name the field and
+explain the limit; kinds of error without a translation keep the validator's English message.
+
 ## Hierarchical sessions for descendants
 
 As an additional API for [shared infrastructure #2](https://github.com/kubohiroya/turbowarp-extension-data-editor/issues/2),
@@ -139,7 +142,7 @@ The standard form supports React / ReactDOM peers 16.14, 17, and 18. The GUI sha
 The first experimental release was `@kubohiroya/turbowarp-extension-data-editor@0.1.0`. Fixed-schema Source/Form editing was added in `0.2.0`; default-off fixed-input contracts, standard field transactions, fixed-input forms, and GUI integration followed in `0.2.1`. Release `0.2.2` includes block names and icons in editor headings, field removal menus and add buttons, and two-line key-value layouts.
 
 ```sh
-npm install --save-exact @kubohiroya/turbowarp-extension-data-editor@0.13.6
+npm install --save-exact @kubohiroya/turbowarp-extension-data-editor@0.13.7
 ```
 
 See [package distribution (Japanese)](docs/package-distribution.md) for artifacts, compatibility after renaming, and publishing procedures.
