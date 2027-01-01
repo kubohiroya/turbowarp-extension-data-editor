@@ -70,6 +70,25 @@ commit直前にproject/target、親・shadow・field・VM、読取依存、登�
 
 アイコンからフォームを開くには、ほかのブロックと同じく、ブロックの先頭が画像のfieldでなければならない。動的ブロックには拡張のアイコンが付かないので、`blockInfo`の`text`の先頭に`IMAGE`型の引数を置く。
 
+## 拡張ID・Schema・固有の検証から登録する
+
+数値と選択肢だけの拡張は、`createFixedInputOwnerEditors(owner)`で定義と登録をまとめて作れる。
+
+```ts
+const editors = createFixedInputOwnerEditors({
+  extensionId: 'kubohiroyawebspeech', repository: 'turbowarp-web-speech', schemas
+});
+editors.options();                                 // 全ブロックのFixedInputEditorOptions
+editors.register(Scratch, runtime, info.blocks);   // 表示中のブロックだけを登録し、disposeを返す
+```
+
+- `schemas`は拡張の正本`schemas/block-editor-fixed-inputs.schema.json`で、`$defs[opcode].properties[argument]`に`number`・`integer`か、文字列の`enum`を置く。色・text・json・branch policyは扱わない。
+- `projectChoice(opcode, argument, value)`は、保存済みの別表記を選択肢の表示に合わせる。保存値は変えない。
+- `validate(opcode, argument, candidate, snapshot)`は、Schemaで書けない検査を足す。Schemaに合う候補だけを受け取り、`false`を返すと保存できない。
+- 旧GUIのように固定入力のAPIが無ければ、`register`は`undefined`を返す。
+
+定義を自分で組み立てる拡張は、`registerFixedInputDefinitions(scratch, runtime, definitions)`で登録だけを共有できる。作品を読み込むたびに`RUNTIME_DISPOSED`で登録を外し、`PROJECT_LOADED`で登録し直す。終わるのは返り値のdisposeを呼んだときだけである。読み込み中の登録し直しに失敗しても、作品の読み込みは止めず、`console.error`に出して次の読み込みで再び試す。**拡張本体が`PROJECT_LOADED`で登録し直している場合は、その処理を外してから使う。** 残すと二重に登録される。
+
 ## フォームの題名
 
 フォームの題名は、既定ではブロック自身のラベルから作る。編集対象の引数の値は含めないので、引数の多いブロックでは長くなり、どのブロックか分からないことがある。
