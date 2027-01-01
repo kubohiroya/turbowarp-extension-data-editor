@@ -11,3 +11,5 @@ export * from './fixed-input-types.js';
 export {captureFixedInputDeclaration, captureFixedSnapshot, sameFixedSnapshot} from './fixed-input-snapshot.js';
 export {createFixedInputEditor} from './fixed-input-editor.js';
 export type {FixedInputBinding, FixedInputBranchPolicy, FixedInputEditorOptions} from './fixed-input-editor.js';
+export {createFixedInputOwnerEditors, registerFixedInputDefinitions} from './fixed-input-owner.js';
+export type {FixedInputOwner, FixedInputOwnerEditors, FixedInputOwnerSchema} from './fixed-input-owner.js';
