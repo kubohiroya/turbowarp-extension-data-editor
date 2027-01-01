@@ -65,7 +65,7 @@
   "engines": {
     "node": ">=24"
   },
-  "packageManager": "pnpm@11.28.8",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "check": "node --test test/ci/*.test.ts && pnpm typecheck && pnpm test",
     "typecheck": "tsc --noEmit",
