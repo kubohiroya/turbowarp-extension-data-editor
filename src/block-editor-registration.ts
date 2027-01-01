@@ -11,10 +11,10 @@ export interface BlockEditorDefinition {
  * The editors of an extension, by the GUI method that takes them. Each function is called for every
  * registration, so labels follow the language of that moment.
  */
-export interface BlockEditorDefinitions<Bundle extends BlockEditorDefinition = BlockEditorDefinition> {
+export interface BlockEditorDefinitions<Bundle extends BlockEditorDefinition = BlockEditorDefinition, Settings = null> {
   readonly fixedInputs?: () => readonly FixedInputEditorOptions[];
   readonly schemaBundles?: () => readonly Bundle[];
-  readonly sourceEditors?: () => readonly SourceEditorOptions[];
+  readonly sourceEditors?: () => readonly SourceEditorOptions<Settings>[];
 }
 export interface BlockEditorRegistration {
   /**
@@ -50,8 +50,8 @@ export interface Registration extends BlockEditorRegistration {
 }
 
 /** Registers at once, and again for each project until disposed. Kinds that the GUI lacks are left out. */
-export function startRegistration(
-  scratch: unknown, runtime: unknown, definitions: BlockEditorDefinitions
+export function startRegistration<Settings = null>(
+  scratch: unknown, runtime: unknown, definitions: BlockEditorDefinitions<BlockEditorDefinition, Settings>
 ): Registration | undefined {
   const {gui = {}} = (scratch || {}) as RegistrationHost;
   const api = gui.blockEditors;
@@ -130,8 +130,8 @@ export function startRegistration(
  * until disposed. An extension that does this itself must stop, or its editors are registered
  * twice. Returns `undefined` when the GUI has none of the given kinds.
  */
-export function registerBlockEditors<Bundle extends BlockEditorDefinition = BlockEditorDefinition>(
-  scratch: unknown, runtime: unknown, definitions: BlockEditorDefinitions<Bundle>
+export function registerBlockEditors<Bundle extends BlockEditorDefinition = BlockEditorDefinition, Settings = null>(
+  scratch: unknown, runtime: unknown, definitions: BlockEditorDefinitions<Bundle, Settings>
 ): BlockEditorRegistration | undefined {
   const registration = startRegistration(scratch, runtime, definitions);
   return registration && {refresh: registration.refresh, dispose: registration.dispose};

@@ -83,13 +83,29 @@ editors.register(Scratch, runtime, info.blocks);   // 表示中のブロック�
 ```
 
 - `schemas`は拡張の正本`schemas/block-editor-fixed-inputs.schema.json`で、`$defs[opcode].properties[argument]`に`number`・`integer`か、文字列の`enum`を置く。色・text・json・branch policyは扱わない。
-- `projectChoice(opcode, argument, value)`は、保存済みの別表記を選択肢の表示に合わせる。保存値は変えない。
-- `validate(opcode, argument, candidate, snapshot)`は、Schemaで書けない検査を足す。Schemaに合う候補だけを受け取り、`false`を返すと保存できない。
+- `projectChoice(opcode, argument, value)`は、保存済みの別表記を選択肢の表示に合わせる。返した値が選択肢に無ければ、元の値のまま表示する。保存値は変えない。
+- `validate(opcode, argument, candidate, snapshot)`は、Schemaで書けない検査を足す。Schemaに合う候補だけを受け取り、`false`を返すか例外を投げると保存できない。`snapshot`には、同時に保存するほかの入力も新しい値で入っている。
 - 旧GUIのように固定入力のAPIが無ければ、`register`は`undefined`を返す。
 
 定義を自分で組み立てる拡張は、`registerFixedInputDefinitions(scratch, runtime, definitions)`で登録だけを共有できる。作品を読み込むたびに`RUNTIME_DISPOSED`で登録を外し、`PROJECT_LOADED`で登録し直す。終わるのは返り値のdisposeを呼んだときだけである。読み込み中の登録し直しに失敗しても、作品の読み込みは止めず、`console.error`に出して次の読み込みで再び試す。**拡張本体が`PROJECT_LOADED`で登録し直している場合は、その処理を外してから使う。** 残すと二重に登録される。
 
 表示するブロックが変わる拡張は、`createFixedInputRegistration(Scratch, () => definitions)`を作り、`getInfo`のたびに`ensure(opcodes)`を呼ぶ。`opcodes`は拡張IDを含む。ブロックかGUIが変わったときと、登録が外れているときだけ登録し直す。作品の読み込みに失敗して`PROJECT_LOADED`が来なくても、次の`getInfo`で戻る。第3引数に`{waitForProject: true}`を渡すと、作品の入れ替え中の`ensure`は登録せずに`PROJECT_LOADED`を待つ。この場合、読み込みに失敗すると次の作品を読み込むまで戻らない。
+
+## 入力ごとの部品
+
+ラベルを自分で付ける拡張や、数値・選択肢とほかの入力が混ざる拡張は、1つの入力の定義を部品から作る。`createFixedInputOwnerEditors`も同じ部品を使う。
+
+```ts
+const minimum = fixedNumberBinding({argument: 'MIN', schemaBundle, label: '最小',
+  validate: (_candidate, snapshot) => fixedNumberAt(snapshot, 'MIN') < fixedNumberAt(snapshot, 'MAX')});
+const mode = fixedChoiceBinding({argument: 'MODE', schemaBundle: modeBundle, label: '方式',
+  choices: [{value: 'lan', label: 'LAN'}], normalize: value => value.trim().toLowerCase()});
+```
+
+- `fixedNumberBinding`は、`001`や`0x10`のような保存済みの表記を数値として表示し、新しい値は厳密な数値だけを書く。範囲はSchemaか`validate`で決める。
+- `fixedChoiceBinding`の`normalize`は、保存済みの別表記を選択肢に読み替えて表示する。読み替えても選択肢に無い値は、そのまま表示する。
+- `validate`が例外を投げると、保存を断る。`fixedNumberAt(snapshot, argument)`と`fixedTextAt(snapshot, argument)`は、その入力がreporterなら評価せずに例外を投げるので、関連する入力の検査にそのまま使える。
+- `readFixedNumber(value)`は、表示と同じ規則で数値を読む。
 
 ## JSONの引数・ソース編集と一緒に登録する
 
@@ -106,6 +122,7 @@ editors?.dispose();   // 拡張を終えるとき
 ```
 
 - 必要な種類だけを渡す。定義は関数で渡し、登録のたびに呼ばれる。
+- ソース編集の`validateSource`は、`validateSchemaInput`などの結果を`{source, result}`としてそのまま返せる。検証に独自の設定を使う`SourceEditorOptions<Settings>`も渡せる。
 - GUIが対応していない種類は登録しない。渡した種類のどれにも対応していなければ、`undefined`を返す。
 - 作品を読み込むたびに登録し直す規則と、失敗したときの動作は、`registerFixedInputDefinitions`と同じである。**拡張本体が登録し直している場合は、その処理を外してから使う。**
 - `refresh()`は、登録を外して今の定義で登録し直す。作品の入れ替え中は何もせず、`PROJECT_LOADED`に任せる。定義を作る関数が例外を投げたときは、今の登録を残す。GUIが登録を断ったときは例外になり、次の`refresh()`か作品の読み込みまで、どれも登録されない。

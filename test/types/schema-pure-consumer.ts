@@ -147,3 +147,7 @@ export const invalidDefaultSourceOptions: SourceOptions = {
   // @ts-expect-error The default source context accepts only null settings.
   validationContext: () => ({consumerId: 'owner', nowMs: 0, settings: {delegate: true}})
 };
+// What the validators of this package return is a source validation as it is.
+export const checkedSource = (
+  source: string, result: import('@kubohiroya/turbowarp-extension-data-editor/schema').SchemaInputValidationResult
+): import('@kubohiroya/turbowarp-extension-data-editor/schema').SourceValidation => ({source, result});

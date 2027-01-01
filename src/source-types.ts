@@ -13,12 +13,13 @@ export interface SourceVariant {
   readonly schemaBundle: SchemaBundle;
   readonly uiSchema?: SchemaJsonObject;
 }
+/** The results of `validateSchemaInput` and `compileSchemaBundle` fit. A valid result has no diagnostics. */
 export interface SourceValidation {
   readonly source: string;
-  readonly result:
-    | {readonly kind: 'valid'; readonly diagnostics: readonly []}
-    | {readonly kind: 'invalid' | 'execution-error' | 'schema-error';
-       readonly diagnostics: readonly {readonly code: string; readonly dataPath?: string}[]};
+  readonly result: {
+    readonly kind: 'valid' | 'invalid' | 'execution-error' | 'schema-error';
+    readonly diagnostics: readonly {readonly code: string; readonly dataPath?: string}[];
+  };
 }
 export interface SourceBinding<C = null> {
   readonly argument: string;
