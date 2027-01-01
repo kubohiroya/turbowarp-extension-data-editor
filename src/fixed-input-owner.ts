@@ -112,19 +112,24 @@ interface RegistrationHost {
     readonly apiVersion?: number;
     registerFixedInputEditor?(options: FixedInputEditorOptions): () => void;
   }};
+  readonly vm?: {readonly runtime?: unknown};
 }
 interface RegistrationRuntime {
   on?(event: string, listener: () => void): void;
   off?(event: string, listener: () => void): void;
 }
+interface Registration {
+  /** Registers the editors unless they are registered now. */
+  readonly register: () => void;
+  /** Whether the runtime was disposed and the next project has not loaded yet. */
+  readonly betweenProjects: () => boolean;
+  readonly dispose: () => void;
+}
 
-/**
- * Registers `definitions` again for each project, until disposed. An extension that does this itself
- * must stop, or its editors are registered twice. Returns `undefined` without GUI support.
- */
-export function registerFixedInputDefinitions(
+/** Registers at once, and again for each project until disposed. */
+function startRegistration(
   scratch: unknown, runtime: unknown, definitions: readonly FixedInputEditorOptions[]
-): (() => void) | undefined {
+): Registration | undefined {
   const {gui = {}} = (scratch || {}) as RegistrationHost;
   const api = gui.blockEditors;
   if (!api || api.apiVersion !== 1 || typeof api.registerFixedInputEditor !== 'function') return undefined;
@@ -132,6 +137,7 @@ export function registerFixedInputDefinitions(
   const removers: (() => void)[] = [];
   let registered = false;
   let disposed = false;
+  let between = false;
   const release = () => {
     registered = false;
     for (const remove of removers.splice(0).reverse()) remove();
@@ -152,13 +158,18 @@ export function registerFixedInputDefinitions(
   };
   // The VM emits PROJECT_LOADED while it loads the project, so throwing here would fail that load.
   const restore = () => {
+    between = false;
     try {register();} catch (error) {console.error('Fixed input editors were not registered again:', error);}
+  };
+  const suspend = () => {
+    between = true;
+    release();
   };
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     if (events.off) {
-      events.off('RUNTIME_DISPOSED', release);
+      events.off('RUNTIME_DISPOSED', suspend);
       events.off('PROJECT_LOADED', restore);
     }
     release();
@@ -166,14 +177,78 @@ export function registerFixedInputDefinitions(
   try {
     register();
     if (events.on) {
-      events.on('RUNTIME_DISPOSED', release);
+      events.on('RUNTIME_DISPOSED', suspend);
       events.on('PROJECT_LOADED', restore);
     }
   } catch (error) {
     dispose();
     throw error;
   }
-  return dispose;
+  return {register, betweenProjects: () => between, dispose};
+}
+
+/**
+ * Registers `definitions` again for each project, until disposed. An extension that does this itself
+ * must stop, or its editors are registered twice. Returns `undefined` without GUI support.
+ */
+export function registerFixedInputDefinitions(
+  scratch: unknown, runtime: unknown, definitions: readonly FixedInputEditorOptions[]
+): (() => void) | undefined {
+  const registration = startRegistration(scratch, runtime, definitions);
+  return registration && registration.dispose;
+}
+
+export interface FixedInputRegistrationOptions {
+  /**
+   * While a project is being replaced, `ensure` waits for PROJECT_LOADED instead of registering at
+   * once. If that load fails, the editors stay away until another project loads.
+   */
+  readonly waitForProject?: boolean;
+}
+export interface FixedInputRegistration {
+  /** Registers the editors whose opcodes are all in `opcodes`, which include the extension ID. */
+  readonly ensure: (opcodes: readonly string[]) => void;
+  readonly dispose: () => void;
+}
+
+/**
+ * For an extension whose blocks change: call `ensure` from each `getInfo`. It registers again only
+ * when the blocks or the GUI changed, or when the editors are not registered now.
+ */
+export function createFixedInputRegistration(
+  scratch: unknown, definitions: () => readonly FixedInputEditorOptions[], {waitForProject = false}: FixedInputRegistrationOptions = {}
+): FixedInputRegistration {
+  const host = (scratch || {}) as RegistrationHost;
+  let current: Registration | undefined;
+  let activeApi: unknown;
+  let activeEditors = '';
+  let disposed = false;
+  const stop = () => {
+    const previous = current;
+    current = undefined;
+    if (previous) previous.dispose();
+  };
+  return {
+    ensure(opcodes) {
+      if (disposed) return;
+      const visible = definitions().filter(definition => definition.opcodes.every(opcode => opcodes.includes(opcode)));
+      const {gui = {}, vm = {}} = host;
+      const editors = visible.map(({editorId}) => editorId).join('\n');
+      if (current && gui.blockEditors === activeApi && editors === activeEditors) {
+        if (!waitForProject || !current.betweenProjects()) current.register();
+        return;
+      }
+      stop();
+      if (!visible.length) return;
+      activeApi = gui.blockEditors;
+      activeEditors = editors;
+      current = startRegistration(scratch, vm.runtime, visible);
+    },
+    dispose() {
+      disposed = true;
+      stop();
+    }
+  };
 }
 
 /** Builds and registers the fixed-input editors of an extension from its ID, its schemas and its own rules. */
