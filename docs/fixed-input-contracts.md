@@ -89,6 +89,8 @@ editors.register(Scratch, runtime, info.blocks);   // 表示中のブロック�
 
 定義を自分で組み立てる拡張は、`registerFixedInputDefinitions(scratch, runtime, definitions)`で登録だけを共有できる。作品を読み込むたびに`RUNTIME_DISPOSED`で登録を外し、`PROJECT_LOADED`で登録し直す。終わるのは返り値のdisposeを呼んだときだけである。読み込み中の登録し直しに失敗しても、作品の読み込みは止めず、`console.error`に出して次の読み込みで再び試す。**拡張本体が`PROJECT_LOADED`で登録し直している場合は、その処理を外してから使う。** 残すと二重に登録される。
 
+表示するブロックが変わる拡張は、`createFixedInputRegistration(Scratch, () => definitions)`を作り、`getInfo`のたびに`ensure(opcodes)`を呼ぶ。`opcodes`は拡張IDを含む。ブロックかGUIが変わったときと、登録が外れているときだけ登録し直す。作品の読み込みに失敗して`PROJECT_LOADED`が来なくても、次の`getInfo`で戻る。第3引数に`{waitForProject: true}`を渡すと、作品の入れ替え中の`ensure`は登録せずに`PROJECT_LOADED`を待つ。この場合、読み込みに失敗すると次の作品を読み込むまで戻らない。
+
 ## フォームの題名
 
 フォームの題名は、既定ではブロック自身のラベルから作る。編集対象の引数の値は含めないので、引数の多いブロックでは長くなり、どのブロックか分からないことがある。

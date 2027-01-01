@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {mock, test} from 'node:test';
-import {createFixedInputEditor, createFixedInputOwnerEditors, registerFixedInputDefinitions} from '../dist/index.js';
+import {createFixedInputEditor, createFixedInputOwnerEditors, createFixedInputRegistration, registerFixedInputDefinitions} from '../dist/index.js';
 
 const schemas = {
   $id: 'https://example.invalid/fixed.json',
@@ -155,6 +155,70 @@ test('a refusal while a project loads does not fail the load, and the next proje
     assert.deepEqual(gui.active, []);
     assert.equal(error.mock.callCount(), 1);
     gui.emit('PROJECT_LOADED');
+    assert.equal(gui.active.length, 2);
+  } finally {error.mock.restore();}
+});
+
+test('a changing palette registers what it shows, and nothing twice', () => {
+  const gui = host();
+  const scratch = {...gui.scratch, vm: {runtime: gui.runtime}};
+  const registration = createFixedInputRegistration(scratch, createFixedInputOwnerEditors(owner).options);
+  const all = ['owner_wait', 'owner_setMode'];
+  registration.ensure([]);
+  assert.equal(gui.listening(), 0);
+  registration.ensure(all);
+  registration.ensure(all);
+  assert.deepEqual(gui.active, ['owner.fixed.wait', 'owner.fixed.setMode']);
+  registration.ensure(['owner_setMode']);
+  assert.deepEqual(gui.active, ['owner.fixed.setMode']);
+  const other = host();
+  scratch.gui = other.scratch.gui;
+  registration.ensure(all);
+  assert.deepEqual(gui.active, []);
+  assert.equal(other.active.length, 2);
+  registration.dispose();
+  registration.ensure(all);
+  assert.deepEqual(other.active, []);
+  assert.equal(gui.listening(), 0);
+  for (const missing of [undefined, null, false, {}]) createFixedInputRegistration(missing, () => []).ensure(all);
+});
+
+test('getInfo registers the editors when a project load failed or refused them', () => {
+  const gui = host();
+  const error = mock.method(console, 'error', () => {});
+  try {
+    const registration = createFixedInputRegistration({...gui.scratch, vm: {runtime: gui.runtime}},
+      createFixedInputOwnerEditors(owner).options);
+    const all = ['owner_wait', 'owner_setMode'];
+    registration.ensure(all);
+    gui.emit('RUNTIME_DISPOSED');
+    registration.ensure(all);
+    gui.emit('PROJECT_LOADED');
+    assert.equal(gui.active.length, 2, 'registered before PROJECT_LOADED, and only once');
+    gui.emit('RUNTIME_DISPOSED');
+    gui.state.failAt = 6;
+    gui.emit('PROJECT_LOADED');
+    assert.deepEqual(gui.active, []);
+    registration.ensure(all);
+    assert.equal(gui.active.length, 2);
+  } finally {error.mock.restore();}
+});
+
+test('waitForProject leaves the registration to PROJECT_LOADED, and still retries a refusal', () => {
+  const gui = host();
+  const error = mock.method(console, 'error', () => {});
+  try {
+    const registration = createFixedInputRegistration({...gui.scratch, vm: {runtime: gui.runtime}},
+      createFixedInputOwnerEditors(owner).options, {waitForProject: true});
+    const all = ['owner_wait', 'owner_setMode'];
+    registration.ensure(all);
+    gui.emit('RUNTIME_DISPOSED');
+    registration.ensure(all);
+    assert.deepEqual(gui.active, []);
+    gui.state.failAt = 4;
+    gui.emit('PROJECT_LOADED');
+    assert.deepEqual(gui.active, []);
+    registration.ensure(all);
     assert.equal(gui.active.length, 2);
   } finally {error.mock.restore();}
 });
