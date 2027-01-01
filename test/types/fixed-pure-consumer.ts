@@ -117,3 +117,9 @@ export const dynamicChoices: FixedInputControl = {kind: 'enum', choices: () => [
 export const asyncDescription: FixedInputEditorDefinition = {...fixed, describeFixed: async () => description};
 // @ts-expect-error Lifetime subscriptions return a synchronous unsubscriber.
 export const asyncScope: FixedInputEditorHost = {...fixedHost, subscribeInvalidation: async () => () => {}};
+
+import {registerBlockEditors} from '@kubohiroya/turbowarp-extension-data-editor';
+import type {SourceEditorOptions} from '@kubohiroya/turbowarp-extension-data-editor/schema';
+// Source editors may bring settings of their own.
+export const registerWithSettings = (sources: readonly SourceEditorOptions<{readonly delegate: boolean}>[]) =>
+  registerBlockEditors({}, {}, {fixedInputs: () => [], sourceEditors: () => sources});

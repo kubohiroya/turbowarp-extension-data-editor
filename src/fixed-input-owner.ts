@@ -1,5 +1,5 @@
 import {startRegistration, type Registration} from './block-editor-registration.js';
-import {parseFixedNumberInput} from './fixed-input-schema.js';
+import {fixedChoiceBinding, fixedNumberBinding, readFixedNumber} from './fixed-input-bindings.js';
 import type {FixedInputBinding, FixedInputEditorOptions} from './fixed-input-editor.js';
 import type {FixedBlockSnapshot} from './fixed-input-types.js';
 import type {SchemaBundle} from './schema-types.js';
@@ -21,9 +21,9 @@ export interface FixedInputOwner {
     readonly $id: string;
     readonly $defs: Readonly<Record<string, {readonly properties: Readonly<Record<string, FixedInputOwnerSchema>>}>>;
   };
-  /** Shows a saved spelling as one of the choices. It never changes what is saved. */
+  /** Shows a saved spelling as the choice it stands for. It never changes what is saved. */
   readonly projectChoice?: (opcode: string, argument: string, value: string) => string;
-  /** A rule the schema cannot state. Called only with a candidate the schema accepts. */
+  /** A rule the schema cannot state. Called only with a candidate the schema accepts. Throwing refuses it. */
   readonly validate?: (opcode: string, argument: string, candidate: LiteralValue, snapshot: FixedBlockSnapshot) => boolean;
 }
 export interface FixedInputOwnerEditors {
@@ -40,19 +40,8 @@ const schemaPath = 'schemas/block-editor-fixed-inputs.schema.json';
 
 const isNumeric = (schema: FixedInputOwnerSchema): boolean => schema.type === 'number' || schema.type === 'integer';
 
-/** Saved spellings such as `001` are projections only. A blank or nonfinite field stays readonly. */
-function readNumber(value: LiteralValue): number {
-  if ((typeof value !== 'string' && typeof value !== 'number') ||
-      (typeof value === 'string' && value.trim() === '')) throw new TypeError('Invalid numeric projection.');
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new TypeError('Invalid numeric projection.');
-  return number;
-}
-
-function accepts(schema: FixedInputOwnerSchema, candidate: LiteralValue): boolean {
-  if (!isNumeric(schema)) return typeof candidate === 'string' && schema.enum!.includes(candidate);
-  let number: number;
-  try {number = readNumber(candidate);} catch {return false;}
+function inBounds(schema: FixedInputOwnerSchema, candidate: LiteralValue): boolean {
+  const number = readFixedNumber(candidate);
   return (schema.type !== 'integer' || Number.isInteger(number)) &&
     (schema.minimum === undefined || number >= schema.minimum) &&
     (schema.maximum === undefined || number <= schema.maximum) &&
@@ -81,31 +70,17 @@ function schemaBundle(owner: FixedInputOwner, opcode: string, argument: string, 
 }
 
 function binding(owner: FixedInputOwner, opcode: string, argument: string, schema: FixedInputOwnerSchema): FixedInputBinding {
-  const numeric = isNumeric(schema);
   const {projectChoice = (_opcode, _argument, value) => value, validate = () => true} = owner;
-  return {
+  const numeric = isNumeric(schema);
+  const options = {
     argument, schemaBundle: schemaBundle(owner, opcode, argument, schema),
-    control: numeric ? {kind: 'number'}
-      : {kind: 'enum', choices: schema.enum!.map(value => ({value, label: String(value)}))},
-    read(value) {
-      if (numeric) return readNumber(value);
-      if (typeof value !== 'string') throw new TypeError('Invalid string projection.');
-      return projectChoice(opcode, argument, value);
-    },
-    encode(value) {
-      if (numeric) {
-        const parsed = parseFixedNumberInput(value);
-        if (parsed.kind !== 'valid') throw new TypeError('Invalid new number.');
-        return parsed.token;
-      }
-      if (typeof value !== 'string' || !schema.enum!.includes(value)) throw new TypeError('Invalid new enum value.');
-      return value;
-    },
-    validateCandidate(candidate, _context, snapshot) {
-      return accepts(schema, candidate) && validate(opcode, argument, candidate, snapshot) ? []
-        : [{path: argument, message: 'Check this value before saving.'}];
-    }
+    validate: (candidate: LiteralValue, snapshot: FixedBlockSnapshot) =>
+      (!numeric || inBounds(schema, candidate)) && validate(opcode, argument, candidate, snapshot)
   };
+  return numeric ? fixedNumberBinding(options) : fixedChoiceBinding({
+    ...options, choices: schema.enum!.map(value => ({value: String(value), label: String(value)})),
+    normalize: value => projectChoice(opcode, argument, value)
+  });
 }
 
 interface RegistrationHost {
