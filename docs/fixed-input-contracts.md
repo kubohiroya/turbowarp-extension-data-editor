@@ -91,6 +91,25 @@ editors.register(Scratch, runtime, info.blocks);   // 表示中のブロック�
 
 表示するブロックが変わる拡張は、`createFixedInputRegistration(Scratch, () => definitions)`を作り、`getInfo`のたびに`ensure(opcodes)`を呼ぶ。`opcodes`は拡張IDを含む。ブロックかGUIが変わったときと、登録が外れているときだけ登録し直す。作品の読み込みに失敗して`PROJECT_LOADED`が来なくても、次の`getInfo`で戻る。第3引数に`{waitForProject: true}`を渡すと、作品の入れ替え中の`ensure`は登録せずに`PROJECT_LOADED`を待つ。この場合、読み込みに失敗すると次の作品を読み込むまで戻らない。
 
+## JSONの引数・ソース編集と一緒に登録する
+
+固定入力のほかに`registerSchemaBundle`や`registerSourceEditor`も使う拡張と、表示言語に合わせてラベルを変える拡張は、`registerBlockEditors(scratch, runtime, definitions)`で登録をまとめる。
+
+```ts
+const editors = registerBlockEditors(Scratch, runtime, {
+  fixedInputs: () => fixedDefinitions(language()),
+  schemaBundles: () => jsonDefinitions(),
+  sourceEditors: () => sourceDefinitions()
+});
+editors?.refresh();   // 表示言語が変わったとき
+editors?.dispose();   // 拡張を終えるとき
+```
+
+- 必要な種類だけを渡す。定義は関数で渡し、登録のたびに呼ばれる。
+- GUIが対応していない種類は登録しない。渡した種類のどれにも対応していなければ、`undefined`を返す。
+- 作品を読み込むたびに登録し直す規則と、失敗したときの動作は、`registerFixedInputDefinitions`と同じである。**拡張本体が登録し直している場合は、その処理を外してから使う。**
+- `refresh()`は、登録を外して今の定義で登録し直す。作品の入れ替え中は何もせず、`PROJECT_LOADED`に任せる。定義を作る関数が例外を投げたときは、今の登録を残す。GUIが登録を断ったときは例外になり、次の`refresh()`か作品の読み込みまで、どれも登録されない。
+
 ## フォームの題名
 
 フォームの題名は、既定ではブロック自身のラベルから作る。編集対象の引数の値は含めないので、引数の多いブロックでは長くなり、どのブロックか分からないことがある。

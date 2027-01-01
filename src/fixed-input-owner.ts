@@ -1,3 +1,4 @@
+import {startRegistration, type Registration} from './block-editor-registration.js';
 import {parseFixedNumberInput} from './fixed-input-schema.js';
 import type {FixedInputBinding, FixedInputEditorOptions} from './fixed-input-editor.js';
 import type {FixedBlockSnapshot} from './fixed-input-types.js';
@@ -108,83 +109,8 @@ function binding(owner: FixedInputOwner, opcode: string, argument: string, schem
 }
 
 interface RegistrationHost {
-  readonly gui?: {readonly blockEditors?: {
-    readonly apiVersion?: number;
-    registerFixedInputEditor?(options: FixedInputEditorOptions): () => void;
-  }};
+  readonly gui?: {readonly blockEditors?: unknown};
   readonly vm?: {readonly runtime?: unknown};
-}
-interface RegistrationRuntime {
-  on?(event: string, listener: () => void): void;
-  off?(event: string, listener: () => void): void;
-}
-interface Registration {
-  /** Registers the editors unless they are registered now. */
-  readonly register: () => void;
-  /** Whether the runtime was disposed and the next project has not loaded yet. */
-  readonly betweenProjects: () => boolean;
-  readonly dispose: () => void;
-}
-
-/** Registers at once, and again for each project until disposed. */
-function startRegistration(
-  scratch: unknown, runtime: unknown, definitions: readonly FixedInputEditorOptions[]
-): Registration | undefined {
-  const {gui = {}} = (scratch || {}) as RegistrationHost;
-  const api = gui.blockEditors;
-  if (!api || api.apiVersion !== 1 || typeof api.registerFixedInputEditor !== 'function') return undefined;
-  const events = (runtime || {}) as RegistrationRuntime;
-  const removers: (() => void)[] = [];
-  let registered = false;
-  let disposed = false;
-  let between = false;
-  const release = () => {
-    registered = false;
-    for (const remove of removers.splice(0).reverse()) remove();
-  };
-  const register = () => {
-    if (disposed || registered) return;
-    registered = true;
-    try {
-      for (const definition of definitions) {
-        const remove = api.registerFixedInputEditor!(definition);
-        if (typeof remove !== 'function') throw new TypeError('Invalid fixed input registration disposer.');
-        removers.push(remove);
-      }
-    } catch (error) {
-      release();
-      throw error;
-    }
-  };
-  // The VM emits PROJECT_LOADED while it loads the project, so throwing here would fail that load.
-  const restore = () => {
-    between = false;
-    try {register();} catch (error) {console.error('Fixed input editors were not registered again:', error);}
-  };
-  const suspend = () => {
-    between = true;
-    release();
-  };
-  const dispose = () => {
-    if (disposed) return;
-    disposed = true;
-    if (events.off) {
-      events.off('RUNTIME_DISPOSED', suspend);
-      events.off('PROJECT_LOADED', restore);
-    }
-    release();
-  };
-  try {
-    register();
-    if (events.on) {
-      events.on('RUNTIME_DISPOSED', suspend);
-      events.on('PROJECT_LOADED', restore);
-    }
-  } catch (error) {
-    dispose();
-    throw error;
-  }
-  return {register, betweenProjects: () => between, dispose};
 }
 
 /**
@@ -194,7 +120,7 @@ function startRegistration(
 export function registerFixedInputDefinitions(
   scratch: unknown, runtime: unknown, definitions: readonly FixedInputEditorOptions[]
 ): (() => void) | undefined {
-  const registration = startRegistration(scratch, runtime, definitions);
+  const registration = startRegistration(scratch, runtime, {fixedInputs: () => definitions});
   return registration && registration.dispose;
 }
 
@@ -242,7 +168,7 @@ export function createFixedInputRegistration(
       if (!visible.length) return;
       activeApi = gui.blockEditors;
       activeEditors = editors;
-      current = startRegistration(scratch, vm.runtime, visible);
+      current = startRegistration(scratch, vm.runtime, {fixedInputs: () => visible});
     },
     dispose() {
       disposed = true;

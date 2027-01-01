@@ -13,3 +13,5 @@ export {createFixedInputEditor} from './fixed-input-editor.js';
 export type {FixedInputBinding, FixedInputBranchPolicy, FixedInputEditorOptions} from './fixed-input-editor.js';
 export {createFixedInputOwnerEditors, createFixedInputRegistration, registerFixedInputDefinitions} from './fixed-input-owner.js';
 export type {FixedInputOwner, FixedInputOwnerEditors, FixedInputOwnerSchema, FixedInputRegistration, FixedInputRegistrationOptions} from './fixed-input-owner.js';
+export {registerBlockEditors} from './block-editor-registration.js';
+export type {BlockEditorDefinition, BlockEditorDefinitions, BlockEditorRegistration} from './block-editor-registration.js';
