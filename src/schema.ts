@@ -81,3 +81,5 @@ export {jsonValueSchema, jsonValueSchemaBundle} from './json-value.js';
 export {parseFixedNumberInput} from './fixed-input-schema.js';
 export type {FixedNumberInputResult} from './fixed-input-schema.js';
 export {basicJsonSchemaAuthoringBundle, basicJsonSchemaAuthoringSchema, fitsBasicJsonSchema} from './json-schema-authoring.js';
+export {extensionSchemaBundle, sourceTextBinding} from './source-binding.js';
+export type {ExtensionSchemaBundleOptions, SourceTextBindingOptions} from './source-binding.js';

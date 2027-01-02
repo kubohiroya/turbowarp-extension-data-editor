@@ -1,4 +1,4 @@
-import {compileSchemaBundle, toValidationIssues, validateSchemaInput} from '@kubohiroya/turbowarp-extension-data-editor/schema';
+import {compileSchemaBundle, extensionSchemaBundle, sourceTextBinding, toValidationIssues, validateSchemaInput} from '@kubohiroya/turbowarp-extension-data-editor/schema';
 import type {
   ValidationIssue, NonEmpty, JsonPointer, SchemaDialect, SchemaJsonValue, SchemaJsonObject,
   SchemaDocument, JsonSettings, SchemaIdentity, SchemaSourceReference, SchemaProvenance,
@@ -151,3 +151,5 @@ export const invalidDefaultSourceOptions: SourceOptions = {
 export const checkedSource = (
   source: string, result: import('@kubohiroya/turbowarp-extension-data-editor/schema').SchemaInputValidationResult
 ): import('@kubohiroya/turbowarp-extension-data-editor/schema').SourceValidation => ({source, result});
+export const textBinding: SourceBinding = sourceTextBinding({argument: 'PROPS', read: JSON.parse, uiSchema: {size: {'ui:enum': [1]}},
+  schemaBundle: extensionSchemaBundle({ownerId: 'owner', contractId: 'props', document: true, ownerSource: {path: 'src/props.ts', symbol: 'parseProps'}})});

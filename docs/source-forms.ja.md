@@ -8,6 +8,20 @@
 
 `SourceEditorOptions`は固定した`bindings`と、保存のたびに新しい検証contextを返す`validationContext`を受け取る。各bindingは引数名、固定variant一覧、必要なら空scene等を明示するsourceOnlyVariants、`decode`と`validateSource`を持つ。`decode(source)`は`SourceDocument`を返し、その`source`に原文のraw文字列、`data`に編集表示用の値、`format`と`variantId`に形式と固定variantの識別子を保持する。`validateSource(source, context)`は`SourceValidation`を返し、その`source`に検証した候補文字列、`result`に検証結果を保持する。opcodeは`extensionId_opcode`の完全修飾名とする。複数のbindingを一つのeditorに束ねれば、一回のSaveで全候補を検証し、単一transactionとして保存する。
 
+形式が一つのbindingは`./schema`の`sourceTextBinding`で作れる。拡張の`schemas/<contractId>.schema.json`を示すbundleは`extensionSchemaBundle`で作る。
+
+```ts
+const schemaBundle = extensionSchemaBundle({
+  ownerId: 'turbowarp-example', contractId: 'props', document,
+  ownerSource: {path: 'src/props.ts', symbol: 'parseProps'}
+});
+const binding = sourceTextBinding({argument: 'PROPS_JSON', schemaBundle, read: JSON.parse, check: parseProps});
+```
+
+- `read`は原文を読み、読めなければ例外を投げる。続いてSchemaで検証し、最後に`check`で拡張固有の規則を確かめる。`check`を省略すると`read`を使う。
+- 例外の内容は診断に含めない。
+- bindingを作る時にSchemaをcompileする。compileを避けたい拡張は、`validateSource`を自分で書く。
+
 追加経路は`prepareSave`で候補を一回だけ生成し、同一文字列をowner検証とcommitへ渡す。診断やcallback出力はgetter・iteratorを実行せずJSON snapshotし、不正値や非同期結果を拒否する。contextは保存試行ごとに一回取得してfreezeする。単一sessionとDescendantSessionの両方がこの経路を使う。旧`validate/createPatch`経路にprepared定義を渡すと安全に拒否する。prepared単一sessionの登録解除・再登録は保存を失効させる。既存legacy sessionの登録解除後の挙動は変更しない。
 
 追加UIにはSourceとForm、明示的な形式・固定variant選択による新規作成を用意する。Formは実在するJSON値を有限のReactツリーとして描画する。既存RJSFの描画・default初期化には変更を加えず、新経路ではroot scalar/array、任意キー、再帰、prefixItemsを扱うためRJSFのSchema変換制約を引き継がない。Schemaのkeywordを削除せず、正本の両方言・resource/ref/anchorを共通engineで検証する。表示用コピーだけを同じURI registryで解決する。閉じたenum/const unionは選択UI、互換なraw値を許すenum候補は`ui:enum`で提示する。外部候補一覧や新しいenum項目の登録は後続工程であり、この追加UIには含めない。
