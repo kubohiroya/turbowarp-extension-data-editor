@@ -8,6 +8,8 @@ export interface FixedInputBindingOptions {
   readonly argument: string;
   readonly schemaBundle: SchemaBundle;
   readonly label?: string;
+  /** See `FixedInputControl.help`. */
+  readonly help?: string;
   /**
    * A rule the schema cannot state. `snapshot` already holds every new value of this save. A rule
    * that throws refuses the value, as `fixedNumberAt` does when the other input is a reporter.
@@ -48,7 +50,8 @@ const validateCandidate = (
   } catch {/* A value the rules cannot read is refused below. */}
   return [{path: argument, message: 'Check this value before saving.'}];
 };
-const labelled = ({label}: FixedInputBindingOptions) => label === undefined ? {} : {label};
+const labelled = ({label, help}: FixedInputBindingOptions) =>
+  ({...(label === undefined ? {} : {label}), ...(help === undefined ? {} : {help})});
 
 /** A number input: old spellings are shown, and only a strict new number is written. */
 export function fixedNumberBinding(options: FixedInputBindingOptions): FixedInputBinding {

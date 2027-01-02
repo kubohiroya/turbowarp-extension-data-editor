@@ -472,6 +472,15 @@
     box-sizing: border-box;
 }
 
+.body :global(.block-editor-fixed-help) {
+    margin: 0.25rem 0 0;
+    font-size: 0.875em;
+}
+
+.body :global(.block-editor-fixed-help) > p {
+    margin: 0;
+}
+
 .body :global(.block-editor-fixed-readonly),
 .body :global(.block-editor-fixed-unverified) {
     margin-bottom: 0;

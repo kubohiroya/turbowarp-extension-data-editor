@@ -32,13 +32,30 @@ export interface FixedInputControl {
   /** For `json`: offer the basic form for writing a JSON Schema. */
   readonly basic?: 'json-schema';
   readonly label?: string;
+  /**
+   * What may be entered, shown under the input. The form already states the limits of a number
+   * schema, so use this for rules the schema cannot state.
+   */
+  readonly help?: string;
   readonly choices?: readonly {readonly value: JsonValue; readonly label?: string}[];
   readonly reset?: JsonValue;
+}
+/** The limits a `number` or `integer` schema states at its top level. */
+export interface FixedInputRange {
+  readonly integer?: true;
+  readonly minimum?: number;
+  readonly exclusiveMinimum?: number;
+  readonly maximum?: number;
+  readonly exclusiveMaximum?: number;
+  readonly multipleOf?: number;
 }
 export interface FixedInputViewInput {
   readonly state: 'editable' | 'readonly' | 'hidden';
   readonly control: FixedInputControl['kind'];
   readonly label?: string;
+  readonly help?: string;
+  /** For an editable `number`: the limits of its schema. Absent when it states none. */
+  readonly range?: FixedInputRange;
   readonly choices?: FixedInputControl['choices'];
   readonly reset?: JsonValue;
   readonly valueType?: 'number' | 'string';

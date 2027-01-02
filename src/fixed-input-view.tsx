@@ -1,6 +1,7 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import {parseFixedNumberInput} from './fixed-input-schema.js';
+import {describeFixedInputRange} from './fixed-input-range.js';
 import type {FixedInputViewDescription} from './fixed-input-types.js';
 import {fitsSchemaTable, isSchemaTableDraft, SchemaTable} from './schema-table-view.js';
 import type {EditorViewContext, JsonObject, JsonValue, Renames, ValidationIssue} from './types.js';
@@ -188,6 +189,7 @@ function JsonSection({argument, input, entry, value, label, disabled, invalid, u
         role="img" aria-label={invalid ? messages.needsAttention : messages.ready}>{invalid ? '\u26A0' : '\u2611'}</span>
       {' '}{label}
     </summary>
+    {input.help !== undefined && <p className="block-editor-fixed-help">{input.help}</p>}
     {modes.length > 1 && <div role="tablist" aria-label={`${label} ${messages.modes}`} className="block-editor-fixed-json-modes">
       {modes.map(item => <button key={item} type="button" role="tab" aria-selected={mode === item}
         disabled={disabled && mode !== item} onClick={() => {
@@ -248,9 +250,12 @@ function FixedInputView({context, messages, renderForm}: {context: EditorViewCon
     const errorId = `${viewId}-${index}-error`;
     const reasonId = `${viewId}-${index}-reason`;
     const unverifiedId = `${viewId}-${index}-unverified`;
+    const helpId = `${viewId}-${index}-help`;
+    const help = input.state !== 'editable' ? [] :
+      [input.range === undefined ? '' : describeFixedInputRange(input.range), input.help ?? ''].filter(Boolean);
     const originalId = `${viewId}-${index}-original`;
     const showOriginal = input.control === 'enum' && input.rawDisplay !== undefined && entry.changed !== true && input.rawDisplay !== display(value);
-    const descriptions = [input.state === 'readonly' ? reasonId : '', invalid ? errorId : '', input.unverified ? unverifiedId : '', showOriginal ? originalId : ''].filter(Boolean).join(' ');
+    const descriptions = [input.state === 'readonly' ? reasonId : '', invalid ? errorId : '', help.length ? helpId : '', input.unverified ? unverifiedId : '', showOriginal ? originalId : ''].filter(Boolean).join(' ');
     const attributes = {'aria-invalid': invalid || undefined, 'data-block-editor-invalid': invalid ? 'true' : undefined,
       'aria-describedby': descriptions || undefined} as const;
     if (input.control === 'json' && input.state === 'editable') {
@@ -294,6 +299,7 @@ function FixedInputView({context, messages, renderForm}: {context: EditorViewCon
     } else control = <textarea aria-label={label} {...attributes} value={text} disabled={disabled} onChange={event => update(argument, event.target.value)} />;
     return <fieldset key={argument} data-fixed-argument={argument} disabled={disabled}>
       <legend>{label}</legend>{control}
+      {help.length > 0 && <div id={helpId} className="block-editor-fixed-help">{help.map((line, item) => <p key={item}>{line}</p>)}</div>}
       {input.state === 'editable' && input.reset !== undefined && <button type="button" disabled={disabled}
         aria-label={`${label} ${messages.reset}`} onClick={() => update(argument, input.reset!)}>{messages.reset}</button>}
       {showOriginal && <p id={originalId} className="block-editor-fixed-original" data-fixed-original-value="">{messages.currentValue}{': '}<output>{input.rawDisplay}</output></p>}

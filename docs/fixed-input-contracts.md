@@ -84,6 +84,7 @@ editors.register(Scratch, runtime, info.blocks);   // 表示中のブロック�
 
 - `schemas`は拡張の正本`schemas/block-editor-fixed-inputs.schema.json`で、`$defs[opcode].properties[argument]`に`number`・`integer`か、文字列の`enum`を置く。色・text・json・branch policyは扱わない。
 - `projectChoice(opcode, argument, value)`は、保存済みの別表記を選択肢の表示に合わせる。返した値が選択肢に無ければ、元の値のまま表示する。保存値は変えない。
+- `describe(opcode, argument)`は、入力の項目名`label`と、入力の下に出す説明`help`を返す。どちらも省ける。登録のたびに呼ばれる。`label`が無ければ引数名を表示する。
 - `validate(opcode, argument, candidate, snapshot)`は、Schemaで書けない検査を足す。Schemaに合う候補だけを受け取り、`false`を返すか例外を投げると保存できない。`snapshot`には、同時に保存するほかの入力も新しい値で入っている。
 - 旧GUIのように固定入力のAPIが無ければ、`register`は`undefined`を返す。
 
@@ -103,6 +104,8 @@ const mode = fixedChoiceBinding({argument: 'MODE', schemaBundle: modeBundle, lab
 ```
 
 - `fixedNumberBinding`は、`001`や`0x10`のような保存済みの表記を数値として表示し、新しい値は厳密な数値だけを書く。範囲はSchemaか`validate`で決める。
+- 数値の入力には、Schemaの`minimum`・`maximum`などから作った「3以上20以下の整数」のような範囲を自動で表示する。読むのはSchemaの最上位だけである。`9007199254740991`（安全な整数の上限）以上の限界は表示しない。
+- `validate`のようにSchemaに書けない規則は、`help`に説明を書く（例: 「マスの大きさより小さくします。」）。範囲とhelpは両方とも表示するので、helpで範囲を繰り返さない。
 - `fixedChoiceBinding`の`normalize`は、保存済みの別表記を選択肢に読み替えて表示する。読み替えても選択肢に無い値は、そのまま表示する。
 - `validate`が例外を投げると、保存を断る。`fixedNumberAt(snapshot, argument)`と`fixedTextAt(snapshot, argument)`は、その入力がreporterなら評価せずに例外を投げるので、関連する入力の検査にそのまま使える。
 - `readFixedNumber(value)`は、表示と同じ規則で数値を読む。
