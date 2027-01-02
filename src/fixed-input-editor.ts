@@ -2,6 +2,7 @@ import {compileSchemaBundle} from './schema-engine.js';
 import {isJsonRecord, snapshotJson} from './schema-json.js';
 import {isLiteral} from './data.js';
 import {parseFixedNumberInput} from './fixed-input-schema.js';
+import {fixedInputRange} from './fixed-input-range.js';
 import {fitsBasicJsonSchema} from './json-schema-authoring.js';
 import {captureFixedInputDeclaration, captureFixedSnapshot} from './fixed-input-snapshot.js';
 import {resolveFixedBranches, validateFixedBranchChanges} from './fixed-input-branches.js';
@@ -232,6 +233,7 @@ export function createFixedInputEditor<C = null>(options: FixedInputEditorOption
       if (!isJsonRecord(item) || !['text', 'number', 'enum', 'color', 'json'].includes(item.kind as string) ||
           (item.basic !== undefined && (item.kind !== 'json' || item.basic !== 'json-schema')) ||
           (item.label !== undefined && typeof item.label !== 'string') ||
+          (item.help !== undefined && typeof item.help !== 'string') ||
           (item.choices !== undefined && (!Array.isArray(item.choices) || item.choices.some(choice =>
             !isJsonRecord(choice) || !Object.hasOwn(choice, 'value') || (choice.label !== undefined && typeof choice.label !== 'string'))))) return fixedDeclarationError();
       freeze(item);control = item as unknown as FixedInputControl;
@@ -410,9 +412,11 @@ export function createFixedInputEditor<C = null>(options: FixedInputEditorOption
       const reason = state === 'hidden' ? 'Inactive branch; its draft is retained and is not saved.' :
         current.states.get(argument) === 'readonly' ? 'The selector is unavailable; the dependent input is read-only.' :
         state === 'readonly' ? 'This input is read-only; connected expressions are not evaluated.' : undefined;
+      const range = control === 'number' && state === 'editable' ? fixedInputRange(schema) : undefined;
       inputs[argument] = Object.freeze({state, control, valueType,
         ...(rawDisplay === undefined ? {} : {rawDisplay}),
-        ...(explicit?.label === undefined ? {} : {label: explicit.label}), ...(choices === undefined ? {} : {choices}),
+        ...(explicit?.label === undefined ? {} : {label: explicit.label}),
+        ...(explicit?.help === undefined ? {} : {help: explicit.help}), ...(range === undefined ? {} : {range}), ...(choices === undefined ? {} : {choices}),
         ...(explicit && Object.hasOwn(explicit, 'reset') ? {reset: explicit.reset!} : {}),
         ...(reason === undefined ? {} : {reason}), ...(metadata?.source === 'reporter' ? {unverified: true as const} : {}),
         ...(control === 'json' && binding ? jsonPresentation(binding, snapshot, value) : {})});

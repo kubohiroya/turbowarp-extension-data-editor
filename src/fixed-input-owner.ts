@@ -23,6 +23,11 @@ export interface FixedInputOwner {
   };
   /** Shows a saved spelling as the choice it stands for. It never changes what is saved. */
   readonly projectChoice?: (opcode: string, argument: string, value: string) => string;
+  /**
+   * The name of an input, and what may be entered when the schema cannot state it. Read at each
+   * registration. Without a label the form shows the argument name.
+   */
+  readonly describe?: (opcode: string, argument: string) => {readonly label?: string; readonly help?: string} | undefined;
   /** A rule the schema cannot state. Called only with a candidate the schema accepts. Throwing refuses it. */
   readonly validate?: (opcode: string, argument: string, candidate: LiteralValue, snapshot: FixedBlockSnapshot) => boolean;
 }
@@ -71,9 +76,11 @@ function schemaBundle(owner: FixedInputOwner, opcode: string, argument: string, 
 
 function binding(owner: FixedInputOwner, opcode: string, argument: string, schema: FixedInputOwnerSchema): FixedInputBinding {
   const {projectChoice = (_opcode, _argument, value) => value, validate = () => true} = owner;
+  const {label, help} = owner.describe?.(opcode, argument) ?? {};
   const numeric = isNumeric(schema);
   const options = {
     argument, schemaBundle: schemaBundle(owner, opcode, argument, schema),
+    ...(label === undefined ? {} : {label}), ...(help === undefined ? {} : {help}),
     validate: (candidate: LiteralValue, snapshot: FixedBlockSnapshot) =>
       (!numeric || inBounds(schema, candidate)) && validate(opcode, argument, candidate, snapshot)
   };
